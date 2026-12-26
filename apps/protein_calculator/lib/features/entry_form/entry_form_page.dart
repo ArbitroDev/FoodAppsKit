@@ -204,6 +204,7 @@ class _EntryFormPageState extends ConsumerState<EntryFormPage> {
       NewEntryArgs() => l10n.newEntryTitle,
       EditEntryArgs() => l10n.editEntryTitle,
       NewProductArgs() => l10n.newProductTitle,
+      EditProductArgs() when form?.creatineProduct ?? false => l10n.creatine,
       EditProductArgs() => l10n.editProductTitle,
     };
 
@@ -462,137 +463,152 @@ class _FormViewState extends ConsumerState<_FormView> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
                 children: [
-                  _Label(
-                    args.isProduct || form.saveAsProduct
-                        ? l10n.formName
-                        : l10n.formNameOptional,
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _name,
-                          focusNode: _nameFocus,
-                          textCapitalization: TextCapitalization.sentences,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(maxNameLength),
-                          ],
-                          textInputAction: TextInputAction.next,
-                          onChanged: (value) {
-                            if (_hideSuggestions) {
-                              setState(() => _hideSuggestions = false);
-                            }
-                            _notifier.setName(value);
-                          },
-                          decoration: InputDecoration(
-                            hintText: l10n.formNameHint,
-                            errorText: error(EntryFormField.name),
-                            fillColor: fill(EntryFormField.name),
-                            suffixIcon: form.picked
-                                ? IconButton(
-                                    onPressed: _notifier.clearPick,
-                                    tooltip: l10n.formClearPick,
-                                    icon: const Icon(LucideIcons.x, size: 20),
-                                  )
-                                : null,
+                  // The creatine product changes only its doses and its
+                  // routine.
+                  if (form.creatineProduct)
+                    _CreatineDoseInfo(
+                      doseGrams:
+                          creatine?.doseGrams ?? defaultCreatineDoseGrams,
+                      locale: locale,
+                    )
+                  else ...[
+                    _Label(
+                      args.isProduct || form.saveAsProduct
+                          ? l10n.formName
+                          : l10n.formNameOptional,
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _name,
+                            focusNode: _nameFocus,
+                            textCapitalization: TextCapitalization.sentences,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(maxNameLength),
+                            ],
+                            textInputAction: TextInputAction.next,
+                            onChanged: (value) {
+                              if (_hideSuggestions) {
+                                setState(() => _hideSuggestions = false);
+                              }
+                              _notifier.setName(value);
+                            },
+                            decoration: InputDecoration(
+                              hintText: l10n.formNameHint,
+                              errorText: error(EntryFormField.name),
+                              fillColor: fill(EntryFormField.name),
+                              suffixIcon: form.picked
+                                  ? IconButton(
+                                      onPressed: _notifier.clearPick,
+                                      tooltip: l10n.formClearPick,
+                                      icon: const Icon(LucideIcons.x, size: 20),
+                                    )
+                                  : null,
+                            ),
                           ),
                         ),
-                      ),
-                      if (_canScan) ...[
-                        const SizedBox(width: 10),
-                        ScanButton(
-                          onPressed: widget.lookingUp ? null : _scan,
-                          busy: widget.lookingUp,
-                        ),
+                        if (_canScan) ...[
+                          const SizedBox(width: 10),
+                          ScanButton(
+                            onPressed: widget.lookingUp ? null : _scan,
+                            busy: widget.lookingUp,
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  // Always one slot, like the suggestions below.
-                  if (form.barcode case final barcode?
-                      when args.isProduct || form.saveAsProduct)
-                    _BarcodeLine(
-                      barcode: barcode,
-                      errorText: error(EntryFormField.barcode),
-                      onRemove: () => _notifier.setBarcode(null),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  // Always one slot, even when empty: the fields after it keep
-                  // their place in the list, so the field being tapped is not
-                  // rebuilt (it would lose the focus, which would go back to
-                  // the name).
-                  if (suggestions.isEmpty)
-                    const SizedBox.shrink()
-                  else
-                    _Suggestions(
-                      suggestions: suggestions,
-                      locale: locale,
-                      onSelected: (suggestion) {
-                        FocusScope.of(context).unfocus();
-                        _dismissSuggestions();
-                        switch (suggestion) {
-                          case ProductSuggestion(:final product):
-                            _notifier.applyProduct(product);
-                          case FoodSuggestion(:final food):
-                            _notifier.applyFood(
-                              food,
-                              Localizations.localeOf(context).languageCode,
-                            );
-                        }
+                    ),
+                    // Always one slot, like the suggestions below.
+                    if (form.barcode case final barcode?
+                        when args.isProduct || form.saveAsProduct)
+                      _BarcodeLine(
+                        barcode: barcode,
+                        errorText: error(EntryFormField.barcode),
+                        onRemove: () => _notifier.setBarcode(null),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    // Always one slot, even when empty: the fields after it keep
+                    // their place in the list, so the field being tapped is not
+                    // rebuilt (it would lose the focus, which would go back to
+                    // the name).
+                    if (suggestions.isEmpty)
+                      const SizedBox.shrink()
+                    else
+                      _Suggestions(
+                        suggestions: suggestions,
+                        locale: locale,
+                        onSelected: (suggestion) {
+                          FocusScope.of(context).unfocus();
+                          _dismissSuggestions();
+                          switch (suggestion) {
+                            case ProductSuggestion(:final product):
+                              _notifier.applyProduct(product);
+                            case FoodSuggestion(:final food):
+                              _notifier.applyFood(
+                                food,
+                                Localizations.localeOf(context).languageCode,
+                              );
+                          }
+                        },
+                        onClose: _dismissSuggestions,
+                      ),
+                    const SizedBox(height: 14),
+                    OptionSelector(
+                      values: EntryMode.values,
+                      selected: form.mode,
+                      label: (value) => switch (value) {
+                        EntryMode.direct => l10n.modeDirect,
+                        EntryMode.perQuantity => l10n.modePerQuantity,
                       },
-                      onClose: _dismissSuggestions,
+                      onChanged: _dismissing(_notifier.setMode),
                     ),
-                  const SizedBox(height: 14),
-                  OptionSelector(
-                    values: EntryMode.values,
-                    selected: form.mode,
-                    label: (value) => switch (value) {
-                      EntryMode.direct => l10n.modeDirect,
-                      EntryMode.perQuantity => l10n.modePerQuantity,
-                    },
-                    onChanged: _dismissing(_notifier.setMode),
-                  ),
-                  if (form.mode == EntryMode.direct) ...[
-                    _Label(l10n.formProtein),
-                    GramsField(
-                      controller: _protein,
-                      decimal: true,
-                      // On the accent, like the total of the calculation
-                      // card.
-                      accent: true,
-                      onChanged: _dismissing(_notifier.setProtein),
-                      errorText: error(EntryFormField.protein),
-                      fillColor: fill(EntryFormField.protein),
-                    ),
-                  ] else ...[
-                    _Label(l10n.formCalculation),
-                    CalculationCard(
-                      form: form,
-                      locale: locale,
-                      consumed: _consumed,
-                      per: _per,
-                      reference: _reference,
-                      // A product defines its portion: no portions to count.
-                      showPortion: !args.isProduct,
-                      quantityLabel: args.isProduct ? l10n.formPortion : null,
-                      totalLabel: args.isProduct
-                          ? l10n.formProteinPerPortion
-                          : null,
-                      onPortions: _dismissing((count) {
-                        final text = _notifier.setPortionCount(count);
-                        if (text != null) _consumed.text = text;
-                      }),
-                      onConsumed: _dismissing(_notifier.setConsumed),
-                      onUnit: _dismissing(_notifier.setUnit),
-                      onPer: _dismissing(_notifier.setProteinPerReference),
-                      onReference: _dismissing(_notifier.setReference),
-                      error: error,
-                      fill: fill,
-                    ),
+                    if (form.mode == EntryMode.direct) ...[
+                      _Label(l10n.formProtein),
+                      GramsField(
+                        controller: _protein,
+                        decimal: true,
+                        // On the accent, like the total of the calculation
+                        // card.
+                        accent: true,
+                        onChanged: _dismissing(_notifier.setProtein),
+                        errorText: error(EntryFormField.protein),
+                        fillColor: fill(EntryFormField.protein),
+                      ),
+                    ] else ...[
+                      _Label(l10n.formCalculation),
+                      CalculationCard(
+                        form: form,
+                        locale: locale,
+                        consumed: _consumed,
+                        per: _per,
+                        reference: _reference,
+                        // A product defines its portion: no portions to count.
+                        showPortion: !args.isProduct,
+                        quantityLabel: args.isProduct ? l10n.formPortion : null,
+                        totalLabel: args.isProduct
+                            ? l10n.formProteinPerPortion
+                            : null,
+                        onPortions: _dismissing((count) {
+                          final text = _notifier.setPortionCount(count);
+                          if (text != null) _consumed.text = text;
+                        }),
+                        onConsumed: _dismissing(_notifier.setConsumed),
+                        onUnit: _dismissing(_notifier.setUnit),
+                        onPer: _dismissing(_notifier.setProteinPerReference),
+                        onReference: _dismissing(_notifier.setReference),
+                        error: error,
+                        fill: fill,
+                      ),
+                    ],
                   ],
-                  if (_creatineShown) ...[
-                    _Label(l10n.creatine, icon: creatineIcon),
+                  if (_creatineShown || form.creatineProduct) ...[
+                    _Label(
+                      form.creatineProduct
+                          ? l10n.creatineProductDoses
+                          : l10n.creatine,
+                      icon: creatineIcon,
+                    ),
                     CreatineCounter(
                       doses: form.creatineDoses,
                       doseGrams:
@@ -667,7 +683,7 @@ class _FormViewState extends ConsumerState<_FormView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Creatine taken on its own is not saved as a product.
+                  // Creatine taken on its own has its line in the products.
                   if (!args.isProduct && !form.creatineAlone)
                     SaveOption(
                       value: form.saveAsProduct,
@@ -692,6 +708,61 @@ class _FormViewState extends ConsumerState<_FormView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What one dose of creatine weighs, and where it is set, at the top of the
+/// form of the creatine product.
+class _CreatineDoseInfo extends StatelessWidget {
+  const _CreatineDoseInfo({required this.doseGrams, required this.locale});
+
+  final double doseGrams;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: ProteinColors.of(context).creatineFill,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(creatineIcon, size: 17, color: AppColors.ink),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.creatineProductDose(
+                    l10n.grams(formatProtein(doseGrams, locale)),
+                  ),
+                  style: textTheme.bodyLarge!.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(l10n.creatineProductDoseHint, style: textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

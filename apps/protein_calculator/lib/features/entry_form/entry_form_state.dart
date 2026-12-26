@@ -138,6 +138,7 @@ class EntryFormState {
     this.fromCiqual = false,
     this.picked = false,
     this.fromRecipe = false,
+    this.creatineProduct = false,
   });
 
   final String name;
@@ -204,6 +205,10 @@ class EntryFormState {
 
   /// Whether the values are those of one part of a recipe picked.
   final bool fromRecipe;
+
+  /// Whether the form edits the creatine product, of which only the doses
+  /// and the routine change.
+  final bool creatineProduct;
 
   /// Portions in the quantity consumed, or null without a portion or a
   /// valid quantity. Not always whole: grams can be typed.
@@ -329,6 +334,7 @@ class EntryFormState {
     bool? fromCiqual,
     bool? picked,
     bool? fromRecipe,
+    bool? creatineProduct,
   }) => EntryFormState(
     name: name ?? this.name,
     mode: mode ?? this.mode,
@@ -353,6 +359,7 @@ class EntryFormState {
     fromCiqual: fromCiqual ?? this.fromCiqual,
     picked: picked ?? this.picked,
     fromRecipe: fromRecipe ?? this.fromRecipe,
+    creatineProduct: creatineProduct ?? this.creatineProduct,
   );
 
   /// Same state without the error of [field], once the user edits it.

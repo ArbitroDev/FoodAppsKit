@@ -146,17 +146,37 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
 
   /// Turns creatine tracking on or off. The first time it is turned on, the
   /// dose starts at [defaultCreatineDoseGrams]; later, it keeps the one set.
-  Future<void> setCreatineEnabled(bool enabled) => transaction(() async {
-    final dose = (await _row.getSingle()).creatineDoseGrams;
-    await _write(
-      AppSettingsCompanion(
-        creatineEnabled: Value(enabled),
-        creatineDoseGrams: Value(
-          enabled ? dose ?? defaultCreatineDoseGrams : dose,
-        ),
-      ),
-    );
-  });
+  ///
+  /// Turned on, it brings the creatine product, see
+  /// `ProductsDao.ensureCreatineProduct`; its routine starts again from [now]
+  /// (the current time by default), without catching up the days it was off.
+  Future<void> setCreatineEnabled(bool enabled, {DateTime? now}) =>
+      transaction(() async {
+        final settings = await _row.getSingle();
+        if (enabled && !settings.creatineEnabled) {
+          final time = now ?? DateTime.now();
+          final products = attachedDatabase.productsDao;
+          await products.ensureCreatineProduct(time);
+          if (await products.getCreatineProduct() case final creatine?
+              when creatine.routineMinutes != null) {
+            await products.setRoutine(
+              creatine.id,
+              creatine.routine,
+              minutes: creatine.routineMinutes,
+              now: time,
+            );
+          }
+        }
+        final dose = settings.creatineDoseGrams;
+        await _write(
+          AppSettingsCompanion(
+            creatineEnabled: Value(enabled),
+            creatineDoseGrams: Value(
+              enabled ? dose ?? defaultCreatineDoseGrams : dose,
+            ),
+          ),
+        );
+      });
 
   /// Sets the grams of one dose, for the doses added from now on: those
   /// added before keep theirs.

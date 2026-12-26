@@ -141,7 +141,10 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
         final product = await db.productsDao.getProduct(productId);
         if (product == null) return blank;
         _takenNames = {..._takenNames}..remove(product.nameKey);
-        return _fromProduct(blank, product).copyWith(barcode: product.barcode);
+        return _fromProduct(blank, product).copyWith(
+          barcode: product.barcode,
+          creatineProduct: product.kind == ProductKind.creatine,
+        );
     }
   }
 
@@ -293,7 +296,13 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     (s) => s
         .clearError(EntryFormField.protein)
         .clearError(EntryFormField.proteinPerReference)
-        .copyWith(creatineDoses: value.clamp(0, maxCreatineDoses)),
+        // The creatine product holds one dose at least.
+        .copyWith(
+          creatineDoses: value.clamp(
+            s.creatineProduct ? 1 : 0,
+            maxCreatineDoses,
+          ),
+        ),
   );
 
   void setProtein(String value) =>
@@ -555,9 +564,11 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     final current = state.value;
     if (current == null) return false;
 
-    // Creatine taken on its own needs no name.
+    // The creatine product keeps its name, and creatine taken on its own
+    // needs none.
     final needsName =
-        args.isProduct || (current.saveAsProduct && !current.creatineAlone);
+        !current.creatineProduct &&
+        (args.isProduct || (current.saveAsProduct && !current.creatineAlone));
     final errors = current.validate(
       nameRequired: needsName,
       now: ref.read(clockProvider)(),
@@ -612,7 +623,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     final db = _db;
     final now = ref.read(clockProvider)();
     // Creatine taken on its own is named so, whatever name was typed, and is
-    // not saved as a product.
+    // not saved as a product: the creatine product is its line.
     final creatineAlone = form.creatineAlone && !args.isProduct;
     final name = creatineAlone ? '' : form.name.trim();
     final saveAsProduct = form.saveAsProduct && !creatineAlone;

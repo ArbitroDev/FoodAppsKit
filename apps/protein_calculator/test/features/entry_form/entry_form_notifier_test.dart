@@ -401,7 +401,8 @@ void main() {
       expect(entry.proteinGrams, 0);
       expect(entry.creatineDoses, 1);
       expect(entry.creatineDoseGrams, 5);
-      expect(await products(), isEmpty);
+      // Only the creatine product, added when creatine was turned on.
+      expect((await products()).map((p) => p.kind), [ProductKind.creatine]);
     });
 
     test('an entry with protein keeps its name and doses', () async {
@@ -424,6 +425,27 @@ void main() {
             .creatineDoses,
         1,
       );
+    });
+
+    test('the creatine product keeps its name, one dose at least', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final creatine = (await db.productsDao.getCreatineProduct())!;
+      final edit = EditProductArgs(creatine.id);
+      final form = await open(edit);
+
+      expect(stateOf(edit).creatineProduct, isTrue);
+      form.setCreatineDoses(0);
+      expect(stateOf(edit).creatineDoses, 1);
+      form
+        ..setCreatineDoses(2)
+        ..setRoutine(DailyRoutine.autoAdd);
+
+      expect(await form.submit(), isTrue);
+      final saved = (await db.productsDao.getCreatineProduct())!;
+      expect(saved.name, creatineProductName);
+      expect(saved.nameKey, creatineProductKey);
+      expect(saved.creatineDoses, 2);
+      expect(saved.routine, DailyRoutine.autoAdd);
     });
 
     test('the doses stop at 0 and 9', () async {

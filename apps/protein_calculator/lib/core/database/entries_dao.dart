@@ -265,6 +265,16 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
     required DateTime createdAt,
     bool fromWatch = false,
   }) => transaction(() async {
+    // Creatine taken on its own, without a name, as the button of the day
+    // adds it.
+    if (product.kind == ProductKind.creatine) {
+      return insertEntry(
+        amount: const DirectAmount(0),
+        createdAt: createdAt,
+        fromWatch: fromWatch,
+        creatineDoses: product.creatineDoses,
+      );
+    }
     final recipe = product.kind == ProductKind.recipe
         ? await attachedDatabase.recipesDao.entryRecipeOf(
             product,
@@ -382,8 +392,18 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
   Future<void> addRoutineEntries(DateTime now) {
     return transaction(() async {
       final routines = await attachedDatabase.productsDao.getAutoAdds();
+      // The routine of creatine pauses while it is not tracked.
+      final creatine =
+          (await attachedDatabase.settingsDao.getCreatine()).enabled;
       for (final product in routines) {
         final minutes = product.routineMinutes;
+        // Paused: the days without creatine tracked are not caught up.
+        if (product.kind == ProductKind.creatine && !creatine) {
+          await (update(products)..where((p) => p.id.equals(product.id))).write(
+            ProductsCompanion(routineCheckedAt: Value(now)),
+          );
+          continue;
+        }
         if (minutes == null) continue;
         final times = routineTimesBetween(
           minutes,
@@ -412,12 +432,18 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
       )..where((p) => p.id.equals(productId))).getSingleOrNull();
       final minutes = product?.routineMinutes;
       if (product == null || minutes == null) return;
+      final time = latestRoutineTime(minutes, now);
       final entry =
           await (select(entries)
                 ..where(
                   (e) =>
-                      e.nameKey.equals(product.nameKey) &
-                      e.createdAt.equals(latestRoutineTime(minutes, now)),
+                      (product.kind == ProductKind.creatine
+                          // Creatine alone, which has no name.
+                          ? e.nameKey.isNull() &
+                                e.proteinGrams.equals(0) &
+                                e.creatineDoses.isBiggerThanValue(0)
+                          : e.nameKey.equals(product.nameKey)) &
+                      e.createdAt.equals(time),
                 )
                 ..limit(1))
               .getSingleOrNull();

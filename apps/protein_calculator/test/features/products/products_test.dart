@@ -216,6 +216,68 @@ void main() {
     expect(find.text('Amandes'), findsOneWidget);
     await disposeApp(tester, db);
   });
+  group('creatine', () {
+    testWidgets('its line comes under the favorite once tracked', (
+      tester,
+    ) async {
+      final skyr = (await db.productsDao.findByName('Skyr'))!;
+      await db.productsDao.setFavorite(skyr.id, favorite: true);
+      await db.settingsDao.setCreatineEnabled(true);
+      await openProducts(tester);
+
+      final creatine = tester.getTopLeft(find.text('Creatine')).dy;
+      expect(creatine, greaterThan(tester.getTopLeft(find.text('Skyr')).dy));
+      expect(creatine, lessThan(tester.getTopLeft(find.text('Amandes')).dy));
+      expect(find.text('1 dose · 5 g'), findsOneWidget);
+      await disposeApp(tester, db);
+    });
+
+    testWidgets('its line hides while creatine is not tracked', (tester) async {
+      await db.settingsDao.setCreatineEnabled(true);
+      await db.settingsDao.setCreatineEnabled(false);
+      await openProducts(tester);
+
+      expect(find.text('Creatine'), findsNothing);
+      await disposeApp(tester, db);
+    });
+
+    testWidgets('its button adds its doses at once', (tester) async {
+      await db.settingsDao.setCreatineEnabled(true);
+      await openProducts(tester);
+
+      await tester.tap(find.byTooltip('Add a creatine dose'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Creatine dose added'), findsOneWidget);
+      final added = await (db.select(
+        db.entries,
+      )..where((e) => e.creatineDoses.equals(1))).get();
+      expect(added.single.name, isNull);
+      expect(added.single.proteinGrams, 0);
+      await disposeApp(tester, db);
+    });
+
+    testWidgets('opens its doses and routine only, and cannot be deleted', (
+      tester,
+    ) async {
+      await db.settingsDao.setCreatineEnabled(true);
+      await openProducts(tester);
+
+      await tester.drag(find.text('Creatine'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Creatine'), findsOneWidget);
+
+      await tester.tap(find.text('Creatine'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Creatine'), findsOneWidget);
+      expect(find.text('Doses per intake'), findsOneWidget);
+      expect(find.text('1 dose = 5 g'), findsOneWidget);
+      expect(find.text('Name'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await disposeApp(tester, db);
+    });
+  });
+
   group('recent scans', () {
     const nutella = '3017620422003';
 

@@ -44,7 +44,8 @@ const backupFormat = 'protein-calculator';
 /// 12: entries made from a recipe hold its parts, weight once cooked, parts
 /// eaten and ingredients.
 /// 13: entries made from a recipe hold the creatine doses in one part.
-const backupVersion = 13;
+/// 14: the creatine product, a product of its own kind.
+const backupVersion = 14;
 
 /// Thrown when a file is not a valid Protein Calculator backup.
 class InvalidBackupException implements Exception {
@@ -423,6 +424,11 @@ Future<void> restoreBackup(
     await db.refreshUses();
     // The barcodes of the products replaced make recent scans again.
     await db.scansDao.keepRecent();
+    // Backups made before the creatine product existed, while creatine was
+    // tracked.
+    if (backup.creatineEnabled) {
+      await db.productsDao.ensureCreatineProduct(checkedAt);
+    }
     await (db.update(
       db.appSettings,
     )..where((s) => s.id.equals(SettingsDao.rowId))).write(
@@ -583,6 +589,14 @@ ProductsCompanion _product(Map<String, dynamic> p, int version) {
   final cookedGrams = version < 11
       ? null
       : _optionalDouble(p['recipeCookedGrams']);
+  final creatine = kind == ProductKind.creatine;
+  if (creatine &&
+      (doses < 1 ||
+          columns.directGrams != 0 ||
+          barcode != null ||
+          (p['isFavorite'] as bool? ?? false))) {
+    throw const InvalidBackupException('invalid creatine product');
+  }
   if ((kind == ProductKind.recipe) != (parts != null) ||
       (parts != null && (parts < 1 || parts > maxPortions)) ||
       (cookedGrams != null && !(cookedGrams > 0))) {
@@ -590,8 +604,8 @@ ProductsCompanion _product(Map<String, dynamic> p, int version) {
   }
   return ProductsCompanion.insert(
     id: Value(_id(p['id'])),
-    name: name,
-    nameKey: productNameKey(name),
+    name: creatine ? creatineProductName : name,
+    nameKey: creatine ? creatineProductKey : productNameKey(name),
     mode: columns.mode,
     proteinGrams: Value(columns.directGrams),
     consumedGrams: Value(columns.consumedGrams),

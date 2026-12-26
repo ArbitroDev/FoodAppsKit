@@ -4,7 +4,9 @@ import 'package:food_data/quantity_unit.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/database/tables.dart';
+import 'package:protein_calculator/core/domain/creatine.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
+import 'package:protein_calculator/core/domain/entry_mode.dart';
 import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/product_sort.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
@@ -52,6 +54,27 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
   Future<Product?> findByBarcode(String barcode) => (select(
     products,
   )..where((p) => p.barcode.equals(barcode))).getSingleOrNull();
+
+  /// The creatine product, see [ProductKind.creatine]; null until creatine
+  /// was first tracked.
+  Future<Product?> getCreatineProduct() => (select(
+    products,
+  )..where((p) => p.kind.equalsValue(ProductKind.creatine))).getSingleOrNull();
+
+  /// Adds the creatine product, with one dose and no routine, unless it
+  /// exists: from the first time creatine is tracked.
+  Future<void> ensureCreatineProduct(DateTime now) => into(products).insert(
+    ProductsCompanion.insert(
+      name: creatineProductName,
+      nameKey: creatineProductKey,
+      mode: EntryMode.direct,
+      proteinGrams: const Value(0),
+      createdAt: now,
+      kind: const Value(ProductKind.creatine),
+      creatineDoses: const Value(1),
+    ),
+    mode: InsertMode.insertOrIgnore,
+  );
 
   /// Products adding themselves every day, see [DailyRoutine.autoAdd].
   Future<List<Product>> getAutoAdds() => (select(
@@ -123,6 +146,19 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
   /// Throws [DuplicateProductNameException] if the new name is already used,
   /// and [DuplicateBarcodeException] if the new barcode is.
   Future<void> updateProduct(Product product) {
+    // The creatine product keeps its name: only its doses and its routine
+    // change.
+    if (product.kind == ProductKind.creatine) {
+      return update(products).replace(
+        product.copyWith(
+          name: creatineProductName,
+          nameKey: creatineProductKey,
+          barcode: const Value(null),
+          isFavorite: false,
+          creatineDoses: product.creatineDoses.clamp(1, maxCreatineDoses),
+        ),
+      );
+    }
     return transaction(() async {
       if (await isNameTaken(product.name, exceptId: product.id)) {
         throw DuplicateProductNameException(product.name);
@@ -198,9 +234,13 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
         const ProductsCompanion(isFavorite: Value(false)),
       );
       if (!favorite) return;
-      await (update(products)..where((p) => p.id.equals(id))).write(
-        const ProductsCompanion(isFavorite: Value(true)),
-      );
+      // The creatine product is never the favorite.
+      await (update(products)..where(
+            (p) =>
+                p.id.equals(id) &
+                p.kind.equalsValue(ProductKind.creatine).not(),
+          ))
+          .write(const ProductsCompanion(isFavorite: Value(true)));
     });
   }
 
@@ -228,7 +268,8 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
   Future<(Product, List<RecipeIngredient>)?> deleteProduct(int id) {
     return transaction(() async {
       final product = await getProduct(id);
-      if (product == null) return null;
+      // The creatine product stays while creatine is tracked.
+      if (product == null || product.kind == ProductKind.creatine) return null;
       final ingredients = await attachedDatabase.recipesDao.getIngredients(id);
       await (delete(
         attachedDatabase.recipeIngredients,
@@ -275,9 +316,21 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
   }
 }
 
-/// Sorts [products] by [sort], the favorite first, then those with a daily
-/// routine, earliest first, using the accent-insensitive alphabetical order
-/// to break ties.
+/// [products] without the creatine product while creatine is not tracked
+/// ([creatineEnabled]): its line and its daily routine pause until then.
+List<Product> trackedProducts(
+  List<Product> products, {
+  required bool creatineEnabled,
+}) => creatineEnabled
+    ? products
+    : [
+        for (final product in products)
+          if (product.kind != ProductKind.creatine) product,
+      ];
+
+/// Sorts [products] by [sort], the favorite first, then the creatine
+/// product, then those with a daily routine, earliest first, using the
+/// accent-insensitive alphabetical order to break ties.
 List<Product> sortProducts(List<Product> products, ProductSort sort) {
   int alphabetical(Product a, Product b) => a.nameKey.compareTo(b.nameKey);
 
@@ -299,6 +352,10 @@ List<Product> sortProducts(List<Product> products, ProductSort sort) {
 
   return [...products]..sort((a, b) {
     if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+    final aCreatine = a.kind == ProductKind.creatine;
+    if (aCreatine != (b.kind == ProductKind.creatine)) {
+      return aCreatine ? -1 : 1;
+    }
     final aMinutes = a.activeRoutineMinutes, bMinutes = b.activeRoutineMinutes;
     if (aMinutes != bMinutes) {
       if (aMinutes == null) return 1;

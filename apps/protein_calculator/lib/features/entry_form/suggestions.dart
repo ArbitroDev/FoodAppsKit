@@ -29,10 +29,11 @@ final class FoodSuggestion extends Suggestion {
   final CommonFood food;
 }
 
-/// Whether [product] can be an ingredient of a recipe: not a recipe, nor a
-/// product of creatine alone, whose protein of zero an ingredient refuses.
+/// Whether [product] can be an ingredient of a recipe: a food, not a recipe
+/// nor creatine, and not a product of creatine alone, whose protein of zero
+/// an ingredient refuses.
 bool isIngredient(Product product) =>
-    product.kind != ProductKind.recipe &&
+    product.kind == ProductKind.product &&
     product.amount != const DirectAmount(0);
 
 /// How well the normalized name [nameKey] matches the normalized [query] and
@@ -62,9 +63,14 @@ List<Suggestion> matchSuggestions({
   final key = productNameKey(query);
   if (key.isEmpty) return const [];
   final words = key.split(' ');
-  if (!includeRecipes) {
-    products = products.where(isIngredient).toList();
-  }
+  // The creatine product has its own line in the products tab: an entry of
+  // creatine alone needs no name.
+  products = [
+    for (final product in products)
+      if (product.kind != ProductKind.creatine &&
+          (includeRecipes || isIngredient(product)))
+        product,
+  ];
 
   final matchingProducts =
       [

@@ -1,17 +1,16 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:protein_calculator/app.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/database/products_dao.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
 import 'package:protein_calculator/core/domain/slot_reminder.dart';
 import 'package:protein_calculator/core/notifications.dart';
+import 'package:protein_calculator/core/phone_localizations.dart';
 import 'package:protein_calculator/core/providers.dart';
 import 'package:protein_calculator/l10n/app_localizations.dart';
 
@@ -94,10 +93,19 @@ final dailyRoutinesProvider = Provider<void>((ref) {
     now: ref.watch(clockProvider),
   );
   ref
-    ..listen(productsProvider, (_, next) {
-      if (next.value case final products?) runner.update(products);
+    ..listen(_routineProductsProvider, (_, next) {
+      if (next case final products?) runner.update(products);
     }, fireImmediately: true)
     ..onDispose(runner.dispose);
+});
+
+/// The products whose routines run: all of them, but for the creatine
+/// product while creatine is not tracked. Null while they load.
+final _routineProductsProvider = Provider<List<Product>?>((ref) {
+  final products = ref.watch(productsProvider).value;
+  final creatine = ref.watch(creatineSettingsProvider).value;
+  if (products == null || creatine == null) return null;
+  return trackedProducts(products, creatineEnabled: creatine.enabled);
 });
 
 class _RoutineRunner {
@@ -183,6 +191,7 @@ class _RoutineRunner {
       for (final product in _products)
         if (product.activeRoutineMinutes case final minutes?)
           '${product.id}/${product.name}/${product.routine.name}/$minutes/'
+              '${product.creatineDoses}/'
               '${product.amount.proteinGrams}',
     ].join('|');
     if (planned == _planned) return;
@@ -247,12 +256,7 @@ class _RoutineRunner {
   }
 
   /// Texts in the language of the phone, which the notifications show.
-  static AppLocalizations _l10n() => lookupAppLocalizations(
-    resolveLocale(
-      PlatformDispatcher.instance.locales,
-      AppLocalizations.supportedLocales,
-    ),
-  );
+  static AppLocalizations _l10n() => phoneLocalizations();
 
   /// Wakes up at the next time a product adds itself.
   void _arm() {

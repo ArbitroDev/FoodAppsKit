@@ -11,6 +11,7 @@ import 'package:protein_calculator/core/database/products_dao.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
 import 'package:protein_calculator/core/domain/day_slot.dart';
+import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/slot_reminder.dart';
 import 'package:protein_calculator/core/formatting.dart';
 import 'package:protein_calculator/core/theme.dart';
@@ -368,12 +369,18 @@ class _AndroidNotifications implements RoutineNotifications {
   ) {
     final reminder = product.routine == DailyRoutine.reminder;
     final grams = formatProtein(product.amount.proteinGrams, l10n.localeName);
+    // The creatine product tells its doses, as it holds no protein.
+    final creatine = product.kind == ProductKind.creatine;
+    final doses = l10n.creatineDoses(product.creatineDoses);
     return _plugin.zonedSchedule(
       id: product.id,
-      title: product.name,
-      body: reminder
-          ? l10n.notificationReminderBody(grams)
-          : l10n.notificationAutoAddBody(grams),
+      title: creatine ? l10n.creatine : product.name,
+      body: switch ((creatine, reminder)) {
+        (true, true) => l10n.notificationCreatineReminderBody(doses),
+        (true, false) => l10n.notificationCreatineAutoAddBody(doses),
+        (false, true) => l10n.notificationReminderBody(grams),
+        (false, false) => l10n.notificationAutoAddBody(grams),
+      },
       payload: '${product.id}',
       scheduledDate: _next(product.routineMinutes!),
       matchDateTimeComponents: DateTimeComponents.time,
