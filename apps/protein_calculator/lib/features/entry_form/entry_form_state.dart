@@ -214,8 +214,21 @@ class EntryFormState {
     return consumedGrams > 0 ? consumedGrams / portion : null;
   }
 
+  /// Whether the protein quantities of the mode are left empty with creatine
+  /// doses: creatine taken on its own, of no protein.
+  bool get _quantitiesLeftEmpty =>
+      creatineDoses > 0 &&
+      (mode == EntryMode.direct
+          ? protein.trim().isEmpty
+          : consumed.trim().isEmpty && proteinPerReference.trim().isEmpty);
+
+  /// Whether the entry is creatine taken on its own: doses, and no protein,
+  /// left empty or typed as 0.
+  bool get creatineAlone => creatineDoses > 0 && amount?.proteinGrams == 0;
+
   /// Protein amount of the entry, or null while the quantities are invalid.
   ProteinAmount? get amount {
+    if (_quantitiesLeftEmpty) return const DirectAmount(0);
     if (mode == EntryMode.direct) {
       final value = parseGrams(protein);
       return value != null && (value > 0 || (value == 0 && creatineDoses > 0))
@@ -263,8 +276,9 @@ class EntryFormState {
       }
     }
 
-    // Creatine taken on its own has no protein.
+    // Creatine taken on its own has no protein: left empty, or typed as 0.
     final noProtein = creatineDoses > 0;
+    if (_quantitiesLeftEmpty) return errors;
     if (mode == EntryMode.direct) {
       positive(EntryFormField.protein, protein, orZero: noProtein);
     } else {

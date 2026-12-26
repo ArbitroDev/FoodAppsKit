@@ -667,7 +667,8 @@ class _FormViewState extends ConsumerState<_FormView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!args.isProduct)
+                  // Creatine taken on its own is not saved as a product.
+                  if (!args.isProduct && !form.creatineAlone)
                     SaveOption(
                       value: form.saveAsProduct,
                       label: l10n.saveAsProduct,

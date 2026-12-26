@@ -555,7 +555,9 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     final current = state.value;
     if (current == null) return false;
 
-    final needsName = args.isProduct || current.saveAsProduct;
+    // Creatine taken on its own needs no name.
+    final needsName =
+        args.isProduct || (current.saveAsProduct && !current.creatineAlone);
     final errors = current.validate(
       nameRequired: needsName,
       now: ref.read(clockProvider)(),
@@ -609,7 +611,11 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
   Future<void> _save(EntryFormState form) async {
     final db = _db;
     final now = ref.read(clockProvider)();
-    final name = form.name.trim();
+    // Creatine taken on its own is named so, whatever name was typed, and is
+    // not saved as a product.
+    final creatineAlone = form.creatineAlone && !args.isProduct;
+    final name = creatineAlone ? '' : form.name.trim();
+    final saveAsProduct = form.saveAsProduct && !creatineAlone;
     // Valid once the form is validated.
     final amount = form.amount!;
     // Kept with an entry counted in portions, so it reopens the same.
@@ -670,7 +676,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
         await db.transaction(() async {
           // The new product goes first so this entry counts as its first
           // use.
-          if (form.saveAsProduct) await setRoutine(await insertProduct(), null);
+          if (saveAsProduct) await setRoutine(await insertProduct(), null);
           await db.entriesDao.insertEntry(
             name: name.isEmpty ? null : name,
             amount: amount,
@@ -687,7 +693,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
           if (entry == null) return;
           // The new product goes first so this entry counts as one of its
           // uses.
-          if (form.saveAsProduct) await setRoutine(await insertProduct(), null);
+          if (saveAsProduct) await setRoutine(await insertProduct(), null);
           // The same food and amount keep the copy of the recipe, or its
           // absence: an older entry is not caught up with a recipe, nor an
           // entry with the recipe as it is now.
