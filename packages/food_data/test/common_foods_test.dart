@@ -12,10 +12,10 @@ void main() {
       File('assets/foods/common_foods.json').readAsStringSync(),
     );
 
-    expect(foods, hasLength(1159));
+    expect(foods, hasLength(1963));
     // Foods weighed with their bones or shell share the code of the food
     // without them.
-    expect(foods.map((f) => f.ciqualCode).toSet(), hasLength(1136));
+    expect(foods.map((f) => f.ciqualCode).toSet(), hasLength(1935));
     for (final food in foods) {
       expect(food.proteinPer100, greaterThan(0), reason: food.nameFr);
       expect(food.portionGrams, greaterThan(0), reason: food.nameFr);
@@ -26,7 +26,7 @@ void main() {
     }
     for (final language in ['fr', 'en']) {
       final keys = foods.map((f) => productNameKey(f.name(language)));
-      expect(keys.toSet(), hasLength(1159), reason: language);
+      expect(keys.toSet(), hasLength(1963), reason: language);
     }
   });
 
@@ -53,7 +53,7 @@ void main() {
     expect(milk.portionGrams, 200);
     expect(
       foods.where((f) => f.unit == QuantityUnit.milliliters),
-      hasLength(39),
+      hasLength(123),
     );
   });
 
