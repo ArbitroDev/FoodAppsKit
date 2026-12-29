@@ -13,6 +13,7 @@ import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
 import 'package:protein_calculator/core/domain/entry_mode.dart';
+import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/product_sort.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
 import 'package:protein_calculator/core/domain/recipe_calc.dart';
@@ -310,6 +311,53 @@ void main() {
       expect(stateOf(args).validate(nameRequired: false, now: now), isEmpty);
     });
 
+    test('doses without protein add creatine alone, on any day', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final form = await open(args);
+      form
+        ..setCreatineDoses(2)
+        ..setTime(DateTime(2026, 9, 28, 8, 30));
+
+      expect(stateOf(args).amount, const DirectAmount(0));
+      expect(await form.submit(), isTrue);
+
+      final entry = (await db.select(db.entries).get()).single;
+      expect(entry.proteinGrams, 0);
+      expect(entry.creatineDoses, 2);
+      expect(entry.dayKey, 20260928);
+    });
+
+    test('doses without quantities count as creatine alone', () async {
+      final form = await open(args);
+      form
+        ..setMode(EntryMode.perQuantity)
+        ..setCreatineDoses(1);
+
+      expect(stateOf(args).amount, const DirectAmount(0));
+      expect(stateOf(args).validate(nameRequired: false, now: now), isEmpty);
+
+      // A quantity typed asks for the rest.
+      form.setConsumed('30');
+      expect(stateOf(args).amount, isNull);
+      expect(
+        stateOf(args).validate(nameRequired: false, now: now),
+        contains(EntryFormField.proteinPerReference),
+      );
+    });
+
+    test('a product of creatine alone can be saved empty', () async {
+      const product = NewProductArgs();
+      final form = await open(product);
+      form
+        ..setName('Créatine')
+        ..setCreatineDoses(1);
+
+      expect(await form.submit(), isTrue);
+      final saved = (await products()).single;
+      expect(saved.amount, const DirectAmount(0));
+      expect(saved.creatineDoses, 1);
+    });
+
     test('0 g without doses is not positive', () async {
       final form = await open(args);
       form
@@ -337,7 +385,7 @@ void main() {
       expect(stateOf(NewEntryArgs(productId: id)).creatineDoses, 2);
     });
 
-    test('saving a new entry stores its doses', () async {
+    test('creatine alone is named so and not saved as a product', () async {
       await db.settingsDao.setCreatineEnabled(true);
       final form = await open(args);
       form
@@ -349,10 +397,55 @@ void main() {
       expect(await form.submit(), isTrue);
 
       final entry = (await todayEntries()).single;
+      expect(entry.name, isNull);
       expect(entry.proteinGrams, 0);
       expect(entry.creatineDoses, 1);
       expect(entry.creatineDoseGrams, 5);
-      expect((await products()).single.creatineDoses, 1);
+      // Only the creatine product, added when creatine was turned on.
+      expect((await products()).map((p) => p.kind), [ProductKind.creatine]);
+    });
+
+    test('an entry with protein keeps its name and doses', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final form = await open(args);
+      form
+        ..setName('Whey créatine')
+        ..setProtein('24')
+        ..setCreatineDoses(1)
+        ..setSaveAsProduct(true);
+
+      expect(await form.submit(), isTrue);
+
+      final entry = (await todayEntries()).single;
+      expect(entry.name, 'Whey créatine');
+      expect(entry.creatineDoses, 1);
+      expect(
+        (await products())
+            .singleWhere((p) => p.kind == ProductKind.product)
+            .creatineDoses,
+        1,
+      );
+    });
+
+    test('the creatine product keeps its name, one dose at least', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final creatine = (await db.productsDao.getCreatineProduct())!;
+      final edit = EditProductArgs(creatine.id);
+      final form = await open(edit);
+
+      expect(stateOf(edit).creatineProduct, isTrue);
+      form.setCreatineDoses(0);
+      expect(stateOf(edit).creatineDoses, 1);
+      form
+        ..setCreatineDoses(2)
+        ..setRoutine(DailyRoutine.autoAdd);
+
+      expect(await form.submit(), isTrue);
+      final saved = (await db.productsDao.getCreatineProduct())!;
+      expect(saved.name, creatineProductName);
+      expect(saved.nameKey, creatineProductKey);
+      expect(saved.creatineDoses, 2);
+      expect(saved.routine, DailyRoutine.autoAdd);
     });
 
     test('the doses stop at 0 and 9', () async {

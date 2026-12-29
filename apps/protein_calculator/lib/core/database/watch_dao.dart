@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:food_data/product_name.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/database/tables.dart';
+import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
 import 'package:protein_calculator/core/watch/watch_addition.dart';
 import 'package:protein_calculator/core/watch/watch_deletion.dart';
@@ -36,9 +37,13 @@ class WatchDao extends DatabaseAccessor<AppDatabase> with _$WatchDaoMixin {
       final product = productId == null
           ? null
           : await attachedDatabase.productsDao.getProduct(productId);
+      // The creatine product shows a name in the language of the phone: its
+      // kind tells it.
+      final creatine =
+          product?.kind == ProductKind.creatine && addition.protein == 0;
       if (product != null &&
-          name != null &&
-          product.nameKey == productNameKey(name)) {
+          (creatine ||
+              (name != null && product.nameKey == productNameKey(name)))) {
         await attachedDatabase.entriesDao.addPortion(
           product,
           createdAt: createdAt,
@@ -47,7 +52,10 @@ class WatchDao extends DatabaseAccessor<AppDatabase> with _$WatchDaoMixin {
       } else {
         // Its id may name another product after a backup was restored.
         await attachedDatabase.entriesDao.insertEntry(
-          name: name,
+          // Creatine taken on its own has no name, wherever it comes from.
+          name: addition.roundedProtein == 0 && addition.creatineDoses > 0
+              ? null
+              : name,
           amount: DirectAmount(addition.roundedProtein),
           createdAt: createdAt,
           fromWatch: true,

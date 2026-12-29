@@ -201,6 +201,10 @@ class AppDatabase extends _$AppDatabase {
       // database at earlier versions, without the column.
       if (details.versionNow == schemaVersion) {
         appDayStartHour = await settingsDao.getDayStartHour();
+        // Creatine tracked before the creatine product existed.
+        if ((await settingsDao.getCreatine()).enabled) {
+          await productsDao.ensureCreatineProduct(DateTime.now());
+        }
       }
     },
   );

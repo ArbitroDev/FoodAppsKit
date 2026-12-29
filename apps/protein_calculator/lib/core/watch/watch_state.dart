@@ -1,9 +1,12 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
+import 'package:protein_calculator/core/database/products_dao.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/domain/app_day.dart';
 import 'package:protein_calculator/core/domain/day_progress.dart';
+import 'package:protein_calculator/core/domain/product_kind.dart';
+import 'package:protein_calculator/core/phone_localizations.dart';
 
 /// What the watch app shows: the protein total, the goal and the entries of
 /// the current app day, and the products it adds. The plugin `watch_link`
@@ -24,7 +27,9 @@ class WatchState {
   });
 
   /// State of the app day [dayKey], from its [entries], its [goal] and the
-  /// [products] in the order of the products tab, the favorite first.
+  /// [products] in the order of the products tab, the favorite first. The
+  /// creatine product is named [creatineName], in the language of the phone,
+  /// and left out while creatine is not tracked.
   factory WatchState.of({
     required int dayKey,
     required int dayStartHour,
@@ -34,6 +39,7 @@ class WatchState {
     required List<String> handled,
     bool creatineEnabled = false,
     int hevyWorkouts = 0,
+    String creatineName = creatineProductName,
   }) => WatchState(
     dayKey: dayKey,
     dayStartHour: dayStartHour,
@@ -52,10 +58,15 @@ class WatchState {
         ),
     ],
     products: [
-      for (final product in products)
+      for (final product in trackedProducts(
+        products.toList(),
+        creatineEnabled: creatineEnabled,
+      ))
         WatchProduct(
           id: product.id,
-          name: product.name,
+          name: product.kind == ProductKind.creatine
+              ? creatineName
+              : product.name,
           protein: product.amount.proteinGrams,
           isFavorite: product.isFavorite,
           creatineDoses: product.creatineDoses,
@@ -255,6 +266,7 @@ Future<WatchState> readWatchState(AppDatabase db, DateTime now) async {
     handled: await db.watchDao.watchHandledSince(handledSince(dayKey)).first,
     creatineEnabled: (await db.settingsDao.getCreatine()).enabled,
     hevyWorkouts: (await db.hevyDao.watchDaySessions(dayKey).first).length,
+    creatineName: phoneLocalizations().creatine,
   );
 }
 

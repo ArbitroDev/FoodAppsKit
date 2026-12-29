@@ -138,6 +138,7 @@ class EntryFormState {
     this.fromCiqual = false,
     this.picked = false,
     this.fromRecipe = false,
+    this.creatineProduct = false,
   });
 
   final String name;
@@ -205,6 +206,10 @@ class EntryFormState {
   /// Whether the values are those of one part of a recipe picked.
   final bool fromRecipe;
 
+  /// Whether the form edits the creatine product, of which only the doses
+  /// and the routine change.
+  final bool creatineProduct;
+
   /// Portions in the quantity consumed, or null without a portion or a
   /// valid quantity. Not always whole: grams can be typed.
   double? get portionCount {
@@ -214,8 +219,21 @@ class EntryFormState {
     return consumedGrams > 0 ? consumedGrams / portion : null;
   }
 
+  /// Whether the protein quantities of the mode are left empty with creatine
+  /// doses: creatine taken on its own, of no protein.
+  bool get _quantitiesLeftEmpty =>
+      creatineDoses > 0 &&
+      (mode == EntryMode.direct
+          ? protein.trim().isEmpty
+          : consumed.trim().isEmpty && proteinPerReference.trim().isEmpty);
+
+  /// Whether the entry is creatine taken on its own: doses, and no protein,
+  /// left empty or typed as 0.
+  bool get creatineAlone => creatineDoses > 0 && amount?.proteinGrams == 0;
+
   /// Protein amount of the entry, or null while the quantities are invalid.
   ProteinAmount? get amount {
+    if (_quantitiesLeftEmpty) return const DirectAmount(0);
     if (mode == EntryMode.direct) {
       final value = parseGrams(protein);
       return value != null && (value > 0 || (value == 0 && creatineDoses > 0))
@@ -263,8 +281,9 @@ class EntryFormState {
       }
     }
 
-    // Creatine taken on its own has no protein.
+    // Creatine taken on its own has no protein: left empty, or typed as 0.
     final noProtein = creatineDoses > 0;
+    if (_quantitiesLeftEmpty) return errors;
     if (mode == EntryMode.direct) {
       positive(EntryFormField.protein, protein, orZero: noProtein);
     } else {
@@ -315,6 +334,7 @@ class EntryFormState {
     bool? fromCiqual,
     bool? picked,
     bool? fromRecipe,
+    bool? creatineProduct,
   }) => EntryFormState(
     name: name ?? this.name,
     mode: mode ?? this.mode,
@@ -339,6 +359,7 @@ class EntryFormState {
     fromCiqual: fromCiqual ?? this.fromCiqual,
     picked: picked ?? this.picked,
     fromRecipe: fromRecipe ?? this.fromRecipe,
+    creatineProduct: creatineProduct ?? this.creatineProduct,
   );
 
   /// Same state without the error of [field], once the user edits it.
