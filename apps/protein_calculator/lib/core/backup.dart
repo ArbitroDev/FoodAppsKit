@@ -590,6 +590,10 @@ ProductsCompanion _product(Map<String, dynamic> p, int version) {
       ? null
       : _optionalDouble(p['recipeCookedGrams']);
   final creatine = kind == ProductKind.creatine;
+  // Its name key is the creatine product's own.
+  if (!creatine && productNameKey(name) == creatineProductKey) {
+    throw const InvalidBackupException('invalid product name');
+  }
   if (creatine &&
       (doses < 1 ||
           columns.directGrams != 0 ||

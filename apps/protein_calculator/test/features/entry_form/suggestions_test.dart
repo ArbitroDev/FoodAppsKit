@@ -229,7 +229,7 @@ void main() {
 
   test('the ingredients of a recipe leave out creatine alone', () async {
     await db.productsDao.insertProduct(
-      name: 'Créatine',
+      name: 'Créatine pure',
       amount: const DirectAmount(0),
       createdAt: DateTime(2026, 10, 1),
       creatineDoses: 1,

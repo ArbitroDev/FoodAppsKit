@@ -41,6 +41,10 @@ class WatchDao extends DatabaseAccessor<AppDatabase> with _$WatchDaoMixin {
       // kind tells it.
       final creatine =
           product?.kind == ProductKind.creatine && addition.protein == 0;
+      // Creatine no longer tracked, from a watch not yet told.
+      if (creatine && !await attachedDatabase.productsDao.canAdd(product!)) {
+        return WatchAdditionStatus.invalid;
+      }
       if (product != null &&
           (creatine ||
               (name != null && product.nameKey == productNameKey(name)))) {

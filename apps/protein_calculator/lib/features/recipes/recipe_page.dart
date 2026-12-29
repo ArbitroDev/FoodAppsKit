@@ -4,7 +4,6 @@ import 'package:design/widgets/content_width.dart';
 import 'package:design/widgets/user_action.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_data/grams.dart';
 import 'package:food_data/open_food_facts.dart';
@@ -25,6 +24,7 @@ import 'package:protein_calculator/core/router.dart';
 import 'package:protein_calculator/core/theme.dart';
 import 'package:protein_calculator/core/widgets/creatine_mark.dart';
 import 'package:protein_calculator/core/widgets/locale_name.dart';
+import 'package:protein_calculator/core/widgets/name_input_formatters.dart';
 import 'package:protein_calculator/core/widgets/product_description.dart';
 import 'package:protein_calculator/features/entry_form/calculation_card.dart';
 import 'package:protein_calculator/features/entry_form/creatine_counter.dart';
@@ -269,9 +269,7 @@ class _RecipeViewState extends ConsumerState<_RecipeView> {
                 TextField(
                   controller: _name,
                   textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(maxNameLength),
-                  ],
+                  inputFormatters: nameInputFormatters(),
                   onChanged: _notifier.setName,
                   decoration: InputDecoration(
                     hintText: l10n.recipeNameHint,
@@ -306,9 +304,7 @@ class _RecipeViewState extends ConsumerState<_RecipeView> {
                         focusNode: _searchFocus,
                         onChanged: (_) => setState(() {}),
                         textCapitalization: TextCapitalization.sentences,
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(maxNameLength),
-                        ],
+                        inputFormatters: nameInputFormatters(),
                         textInputAction: TextInputAction.done,
                         onSubmitted: (value) {
                           if (value.trim().isNotEmpty) {
@@ -837,9 +833,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
               focusNode: _nameFocus,
               textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(maxNameLength),
-              ],
+              inputFormatters: nameInputFormatters(),
               onChanged: (value) =>
                   widget.onChange((f) => f.copyWith(name: value)),
               decoration: InputDecoration(hintText: l10n.recipeIngredientName),
@@ -1163,7 +1157,7 @@ class _EatenCard extends StatelessWidget {
     final weighable = totals != null && RecipeFormState.weighable(totals);
     final weighed = totals != null && form.eatenWeighed(totals);
     final amount = totals == null ? null : form.eatenAmount(totals);
-    final doses = totals == null ? 0 : form.eatenCreatineDoses(totals);
+    final doses = totals == null ? 0 : form.entryCreatineDoses(totals);
     final drink = totals?.unit == QuantityUnit.milliliters;
     final detail = [
       if (amount case PerQuantityAmount(:final consumedGrams, :final unit))

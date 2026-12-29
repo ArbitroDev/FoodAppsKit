@@ -1,9 +1,12 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_data/common_foods.dart';
 import 'package:protein_calculator/core/backup.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
+import 'package:protein_calculator/core/database/products_dao.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
+import 'package:protein_calculator/core/domain/entry_mode.dart';
 import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/product_sort.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
@@ -39,17 +42,74 @@ void main() {
       expect(products.single.amount, const DirectAmount(0));
     });
 
-    test('leaves room for a product of the user named Créatine', () async {
+    test('keeps its name for itself, and its name key', () async {
       await db.settingsDao.setCreatineEnabled(true);
 
-      await db.productsDao.insertProduct(
-        name: 'Créatine',
-        amount: const DirectAmount(0),
+      for (final name in [
+        'Créatine',
+        'creatine',
+        ' CREATINE ',
+        '\u0001Créatine',
+      ]) {
+        await expectLater(
+          db.productsDao.insertProduct(
+            name: name,
+            amount: const DirectAmount(0),
+            createdAt: now,
+            creatineDoses: 1,
+          ),
+          throwsA(isA<DuplicateProductNameException>()),
+          reason: name,
+        );
+      }
+      final whey = await db.productsDao.insertProduct(
+        name: 'Whey',
+        amount: const DirectAmount(24),
         createdAt: now,
-        creatineDoses: 1,
       );
-
+      await expectLater(
+        db.productsDao.updateProduct(
+          (await db.productsDao.getProduct(whey))!.copyWith(name: 'Créatine'),
+        ),
+        throwsA(isA<DuplicateProductNameException>()),
+      );
+      await expectLater(
+        db.recipesDao.saveRecipe(
+          name: 'Creatine',
+          parts: 1,
+          amount: const DirectAmount(0),
+          ingredients: const [],
+          now: now,
+        ),
+        throwsA(isA<DuplicateProductNameException>()),
+      );
       expect(await db.select(db.products).get(), hasLength(2));
+    });
+
+    test('a product named Créatine before it came keeps its name', () async {
+      // As 1.7.0 left it, the name not yet kept.
+      final id = await db
+          .into(db.products)
+          .insert(
+            ProductsCompanion.insert(
+              name: 'Créatine',
+              nameKey: 'creatine',
+              mode: EntryMode.direct,
+              proteinGrams: const Value(0),
+              creatineDoses: const Value(1),
+              createdAt: now,
+            ),
+          );
+      await db.settingsDao.setCreatineEnabled(true);
+      final own = (await db.productsDao.getProduct(id))!;
+
+      await db.productsDao.updateProduct(own.copyWith(creatineDoses: 2));
+      expect((await db.productsDao.getProduct(id))!.creatineDoses, 2);
+
+      // Deleted, then put back.
+      final deleted = (await db.productsDao.deleteProduct(id))!;
+      await db.productsDao.restoreProduct(deleted.$1, ingredients: deleted.$2);
+      expect((await db.productsDao.getProduct(id))!.name, 'Créatine');
     });
 
     test('is never deleted, nor the favorite, nor renamed', () async {
@@ -127,6 +187,25 @@ void main() {
       expect(await entries(), hasLength(1));
     });
 
+    test('is not added while creatine is not tracked', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final product = await creatine();
+      expect(await db.productsDao.canAdd(product), isTrue);
+
+      await db.settingsDao.setCreatineEnabled(false);
+
+      expect(await db.productsDao.canAdd(product), isFalse);
+      final whey = await db.productsDao.insertProduct(
+        name: 'Whey',
+        amount: const DirectAmount(24),
+        createdAt: now,
+      );
+      expect(
+        await db.productsDao.canAdd((await db.productsDao.getProduct(whey))!),
+        isTrue,
+      );
+    });
+
     test('its notification removes the creatine it added', () async {
       await db.settingsDao.setCreatineEnabled(true);
       final product = await creatine();
@@ -179,6 +258,20 @@ void main() {
       expect(restored.nameKey, creatineProductKey);
       expect(restored.routine, DailyRoutine.reminder);
       expect(restored.routineMinutes, 8 * 60);
+    });
+
+    test('no other product takes its name key', () async {
+      await db.productsDao.insertProduct(
+        name: 'Whey',
+        amount: const DirectAmount(24),
+        createdAt: now,
+      );
+      final text = (await exportBackup(
+        db,
+        now,
+      )).replaceFirst('"name": "Whey"', '"name": "\\u0001creatine"');
+
+      expect(() => parseBackup(text), throwsA(isA<InvalidBackupException>()));
     });
 
     test('an older backup with creatine tracked gets the product', () async {
@@ -243,6 +336,27 @@ void main() {
       expect(entry.name, isNull);
       expect(entry.creatineDoses, 1);
       expect(entry.fromWatch, isTrue);
+    });
+
+    test('adds no creatine once it is no longer tracked', () async {
+      await db.settingsDao.setCreatineEnabled(true);
+      final product = await creatine();
+      await db.settingsDao.setCreatineEnabled(false);
+
+      final status = await db.watchDao.add(
+        WatchAddition(
+          id: 'w1',
+          productId: product.id,
+          name: 'Creatine',
+          protein: 0,
+          addedAt: DateTime(2026, 12, 20, 8),
+          creatineDoses: 1,
+        ),
+        now,
+      );
+
+      expect(status, WatchAdditionStatus.invalid);
+      expect(await entries(), isEmpty);
     });
   });
 }
