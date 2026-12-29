@@ -2111,6 +2111,22 @@
   "@recipeEatenByParts": {
     "description": "Button to count the parts eaten of a recipe rather than its weight."
   },
+  "recipeEatenByVolume": "Indiquer un volume",
+  "@recipeEatenByVolume": {
+    "description": "Button to tell the volume drunk of a recipe in milliliters, a drink, rather than its parts."
+  },
+  "recipeInvalidEatenMilliliters": "Indique un volume entier, de 1 à 9 999 ml, qui apporte au moins 0,1 g de protéines.",
+  "@recipeInvalidEatenMilliliters": {
+    "description": "Error when the volume drunk of a recipe in milliliters is not a valid volume."
+  },
+  "recipeCookedVolume": "Volume final (facultatif)",
+  "@recipeCookedVolume": {
+    "description": "Label of the volume of a recipe in milliliters, a drink, once made."
+  },
+  "recipeCreatinePerPart": "Créatine par part",
+  "@recipeCreatinePerPart": {
+    "description": "Label of the creatine doses in one part of a recipe."
+  },
   "recipeKeep": "Enregistrer dans mes préparations",
   "@recipeKeep": {
     "description": "Option saving a recipe added to the day among the recipes."
@@ -2126,5 +2142,49 @@
   "recipeEatenProtein": "Protéines ajoutées",
   "@recipeEatenProtein": {
     "description": "Protein of the parts of a recipe added to the day."
+  },
+  "notificationCreatineReminderBody": "C'est l'heure · {doses} de créatine",
+  "@notificationCreatineReminderBody": {
+    "description": "Body of the daily reminder of the creatine product; doses already formatted (\"1 dose\").",
+    "placeholders": {
+      "doses": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationCreatineAutoAddBody": "Ajouté à ta journée · {doses} de créatine",
+  "@notificationCreatineAutoAddBody": {
+    "description": "Body of the notification of the creatine product added on its own; doses already formatted (\"1 dose\").",
+    "placeholders": {
+      "doses": {
+        "type": "String"
+      }
+    }
+  },
+  "creatineDosesAdded": "{count, plural, =1{Dose de créatine ajoutée} other{{count} doses de créatine ajoutées}}",
+  "@creatineDosesAdded": {
+    "description": "Message once the creatine product is added from its line in the products tab.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creatineProductDoses": "Doses par prise",
+  "@creatineProductDoses": {
+    "description": "Label of the doses of the creatine product, in its form."
+  },
+  "creatineProductDose": "1 dose = {grams}",
+  "@creatineProductDose": {
+    "description": "Weight of one creatine dose, already formatted (\"5 g\"), in the form of the creatine product.",
+    "placeholders": {
+      "grams": {
+        "type": "String"
+      }
+    }
+  },
+  "creatineProductDoseHint": "La dose se règle dans le Menu, carte Créatine.",
+  "@creatineProductDoseHint": {
+    "description": "Where the weight of a creatine dose is set, in the form of the creatine product."
   }
 }

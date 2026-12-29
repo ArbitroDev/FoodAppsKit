@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:food_data/grams.dart';
 import 'package:food_data/quantity_unit.dart';
+import 'package:protein_calculator/core/domain/creatine.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
 import 'package:protein_calculator/core/domain/entry_mode.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
@@ -138,6 +139,8 @@ class EntryFormState {
     this.fromCiqual = false,
     this.picked = false,
     this.fromRecipe = false,
+    this.recipeDoses,
+    this.creatineProduct = false,
   });
 
   final String name;
@@ -205,6 +208,28 @@ class EntryFormState {
   /// Whether the values are those of one part of a recipe picked.
   final bool fromRecipe;
 
+  /// Creatine doses in one part of the recipe picked, which then set the
+  /// [creatineDoses] of the quantity consumed, see [recipeEatenDoses]; null
+  /// otherwise, or once the doses are changed by hand.
+  final int? recipeDoses;
+
+  /// Creatine doses of the quantity consumed of the recipe picked, as the
+  /// recipe page counts them: those of its parts, or in proportion to the
+  /// weight of a part, its portion. Null without [recipeDoses], a portion or
+  /// a valid quantity.
+  int? get recipeEatenDoses {
+    final doses = recipeDoses;
+    final portion = portionGrams;
+    final consumedGrams = parseGrams(consumed);
+    if (doses == null || portion == null || portion <= 0) return null;
+    if (consumedGrams == null || consumedGrams <= 0) return null;
+    return (doses * consumedGrams / portion).round().clamp(0, maxCreatineDoses);
+  }
+
+  /// Whether the form edits the creatine product, of which only the doses
+  /// and the routine change.
+  final bool creatineProduct;
+
   /// Portions in the quantity consumed, or null without a portion or a
   /// valid quantity. Not always whole: grams can be typed.
   double? get portionCount {
@@ -214,8 +239,21 @@ class EntryFormState {
     return consumedGrams > 0 ? consumedGrams / portion : null;
   }
 
+  /// Whether the protein quantities of the mode are left empty with creatine
+  /// doses: creatine taken on its own, of no protein.
+  bool get _quantitiesLeftEmpty =>
+      creatineDoses > 0 &&
+      (mode == EntryMode.direct
+          ? protein.trim().isEmpty
+          : consumed.trim().isEmpty && proteinPerReference.trim().isEmpty);
+
+  /// Whether the entry is creatine taken on its own: doses, and no protein,
+  /// left empty or typed as 0.
+  bool get creatineAlone => creatineDoses > 0 && amount?.proteinGrams == 0;
+
   /// Protein amount of the entry, or null while the quantities are invalid.
   ProteinAmount? get amount {
+    if (_quantitiesLeftEmpty) return const DirectAmount(0);
     if (mode == EntryMode.direct) {
       final value = parseGrams(protein);
       return value != null && (value > 0 || (value == 0 && creatineDoses > 0))
@@ -263,8 +301,9 @@ class EntryFormState {
       }
     }
 
-    // Creatine taken on its own has no protein.
+    // Creatine taken on its own has no protein: left empty, or typed as 0.
     final noProtein = creatineDoses > 0;
+    if (_quantitiesLeftEmpty) return errors;
     if (mode == EntryMode.direct) {
       positive(EntryFormField.protein, protein, orZero: noProtein);
     } else {
@@ -315,6 +354,9 @@ class EntryFormState {
     bool? fromCiqual,
     bool? picked,
     bool? fromRecipe,
+    int? recipeDoses,
+    bool clearRecipeDoses = false,
+    bool? creatineProduct,
   }) => EntryFormState(
     name: name ?? this.name,
     mode: mode ?? this.mode,
@@ -339,6 +381,8 @@ class EntryFormState {
     fromCiqual: fromCiqual ?? this.fromCiqual,
     picked: picked ?? this.picked,
     fromRecipe: fromRecipe ?? this.fromRecipe,
+    recipeDoses: clearRecipeDoses ? null : recipeDoses ?? this.recipeDoses,
+    creatineProduct: creatineProduct ?? this.creatineProduct,
   );
 
   /// Same state without the error of [field], once the user edits it.

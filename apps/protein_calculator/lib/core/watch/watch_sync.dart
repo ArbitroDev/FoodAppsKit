@@ -9,6 +9,7 @@ import 'package:protein_calculator/core/background_changes.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/home_widget.dart';
 import 'package:protein_calculator/core/notifications.dart';
+import 'package:protein_calculator/core/phone_localizations.dart';
 import 'package:protein_calculator/core/providers.dart';
 import 'package:protein_calculator/core/watch/watch_addition.dart';
 import 'package:protein_calculator/core/watch/watch_deletion.dart';
@@ -85,6 +86,7 @@ final watchStateProvider = Provider<WatchState?>((ref) {
     handled: handled,
     creatineEnabled: creatine.enabled,
     hevyWorkouts: sessions.length,
+    creatineName: phoneLocalizations().creatine,
   );
 });
 

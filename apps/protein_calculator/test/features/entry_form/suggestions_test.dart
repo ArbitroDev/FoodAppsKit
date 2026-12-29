@@ -82,7 +82,63 @@ void main() {
       languageCode: 'fr',
     );
 
-    expect(names(suggestions, 'fr'), ['Œuf dur']);
+    // The name holding the text whole first, then the one holding each word.
+    expect(names(suggestions, 'fr'), ['Œuf dur', 'Blanc d\'œuf (cuit)']);
+  });
+
+  test('a word left out or swapped still finds the name', () async {
+    final found = await products(['Blanc de poulet', 'Poulet rôti']);
+
+    expect(
+      names(
+        matchSuggestions(
+          query: 'blanc poulet',
+          products: found,
+          foods: foods,
+          languageCode: 'fr',
+        ),
+        'fr',
+      ),
+      ['product Blanc de poulet'],
+    );
+    expect(
+      names(
+        matchSuggestions(
+          query: 'poulet blanc',
+          products: found,
+          foods: foods,
+          languageCode: 'fr',
+        ),
+        'fr',
+      ),
+      ['product Blanc de poulet'],
+    );
+    expect(
+      names(
+        matchSuggestions(
+          query: 'yaourt grecque',
+          products: const [],
+          foods: foods,
+          languageCode: 'fr',
+        ),
+        'fr',
+      ),
+      ['Yaourt à la grecque nature'],
+    );
+  });
+
+  test('the text whole comes before its words apart', () async {
+    final suggestions = matchSuggestions(
+      query: 'poulet roti',
+      products: await products(['Rôti de poulet', 'Cuisse de poulet rôti']),
+      foods: foods,
+      languageCode: 'fr',
+    );
+
+    expect(names(suggestions, 'fr'), [
+      'product Cuisse de poulet rôti',
+      'product Rôti de poulet',
+    ]);
   });
 
   test('a product hides the food of the same name', () async {
@@ -173,7 +229,7 @@ void main() {
 
   test('the ingredients of a recipe leave out creatine alone', () async {
     await db.productsDao.insertProduct(
-      name: 'Créatine',
+      name: 'Créatine pure',
       amount: const DirectAmount(0),
       createdAt: DateTime(2026, 10, 1),
       creatineDoses: 1,

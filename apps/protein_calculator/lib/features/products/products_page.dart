@@ -4,6 +4,7 @@ import 'package:design/widgets/content_width.dart';
 import 'package:design/widgets/empty_state.dart';
 import 'package:design/widgets/pill_tabs.dart';
 import 'package:design/widgets/swipe_to_delete.dart';
+import 'package:design/widgets/undo_snack_bar.dart';
 import 'package:design/widgets/user_action.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:protein_calculator/core/daily_routines.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
 import 'package:protein_calculator/core/database/products_dao.dart';
+import 'package:protein_calculator/core/domain/creatine.dart';
 import 'package:protein_calculator/core/domain/daily_routine.dart';
 import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/product_sort.dart';
@@ -87,7 +89,16 @@ class _ProductsPageState extends ConsumerState<ProductsPage>
     final l10n = AppLocalizations.of(context);
     final sort =
         ref.watch(productSortProvider).value ?? ProductSort.alphabetical;
-    final products = ref.watch(sortedProductsProvider).value;
+    final creatine = ref.watch(creatineSettingsProvider).value;
+    // The creatine line shows, and its routine runs, while creatine is
+    // tracked.
+    final products = switch (ref.watch(sortedProductsProvider).value) {
+      final products? => trackedProducts(
+        products,
+        creatineEnabled: creatine?.enabled ?? false,
+      ),
+      null => null,
+    };
     final scans = ref.watch(recentScansProvider).value ?? const [];
     final notifications = ref.watch(notificationStatusProvider).value;
     // Some routines cannot notify, or only late: a banner says so.
@@ -223,15 +234,19 @@ class _ProductsPageState extends ConsumerState<ProductsPage>
         ref.watch(savedProductsCollapsedProvider).value ?? false;
     final scansCollapsed =
         ref.watch(recentScansCollapsedProvider).value ?? false;
-    // Always on top, even with its list folded.
+    // Always on top, even with its list folded: the favorite, then
+    // creatine.
     final favorite = products.where((p) => p.isFavorite).firstOrNull;
+    final creatine = products
+        .where((p) => p.kind == ProductKind.creatine)
+        .firstOrNull;
     final recipes = [
       for (final product in products)
         if (!product.isFavorite && product.kind == ProductKind.recipe) product,
     ];
     final others = [
       for (final product in products)
-        if (!product.isFavorite && product.kind != ProductKind.recipe) product,
+        if (!product.isFavorite && product.kind == ProductKind.product) product,
     ];
     final recipesCollapsed =
         ref.watch(savedRecipesCollapsedProvider).value ?? false;
@@ -260,6 +275,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage>
       ),
       children: [
         if (favorite != null) productTile(favorite, showKind: true),
+        if (creatine != null) _CreatineTile(product: creatine),
         if (recipes.isNotEmpty) ...[
           _SectionHeader(
             key: const ValueKey('recipes'),
@@ -635,6 +651,120 @@ class _ProductTile extends StatelessWidget {
   }
 }
 
+/// The line of creatine, under the favorite: its doses, the grams they make
+/// and its daily routine. Tapped, it opens its doses and routine, the only
+/// things that change; its button adds them at once. It is never deleted.
+class _CreatineTile extends ConsumerWidget {
+  const _CreatineTile({required this.product});
+
+  final Product product;
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final shared = SharedLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final entries = ref.read(databaseProvider).entriesDao;
+    final id = await runUserAction(
+      messenger,
+      shared,
+      () => entries.addPortion(product, createdAt: ref.read(clockProvider)()),
+    );
+    if (id == null) return;
+    showUndoSnackBar(
+      messenger,
+      shared: shared,
+      label: l10n.creatineDosesAdded(product.creatineDoses),
+      onUndo: () =>
+          runUserAction(messenger, shared, () => entries.deleteEntry(id)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final proteinColors = ProteinColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final doseGrams =
+        ref.watch(creatineSettingsProvider).value?.doseGrams ??
+        defaultCreatineDoseGrams;
+    final doses = product.creatineDoses;
+    final details = [
+      l10n.creatineDoses(doses),
+      l10n.grams(formatProtein(doses * doseGrams, context.localeName)),
+    ].join(' · ');
+
+    return Material(
+      color: colors.background,
+      child: InkWell(
+        onTap: () => context.push(AppRoutes.editProduct(product.id)),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(2, 8, 12, 8),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider)),
+          ),
+          child: Row(
+            children: [
+              // In place of the star: it is never the favorite.
+              SizedBox.square(
+                dimension: 40,
+                child: Center(
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: proteinColors.creatineFill,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(creatineIcon, size: 15, color: AppColors.ink),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.creatine,
+                      style: textTheme.bodyLarge!.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(details, style: textTheme.bodySmall),
+                    if (product.activeRoutineMinutes case final minutes?)
+                      _RoutineLabel(
+                        routine: product.routine,
+                        minutes: minutes,
+                        color: proteinColors.creatineText,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox.square(
+                dimension: 32,
+                child: IconButton.filled(
+                  onPressed: () => _add(context, ref),
+                  tooltip: l10n.addCreatineDose,
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    backgroundColor: proteinColors.creatineFill,
+                    foregroundColor: AppColors.ink,
+                  ),
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// [mark] in the description of a product, centered on its line.
 WidgetSpan _mark(Widget mark) =>
     WidgetSpan(alignment: PlaceholderAlignment.middle, child: mark);
@@ -642,15 +772,22 @@ WidgetSpan _mark(Widget mark) =>
 /// Daily routine of a product: a reminder or an automatic addition, and its
 /// time.
 class _RoutineLabel extends StatelessWidget {
-  const _RoutineLabel({required this.routine, required this.minutes});
+  const _RoutineLabel({
+    required this.routine,
+    required this.minutes,
+    this.color,
+  });
 
   final DailyRoutine routine;
   final int minutes;
 
+  /// Color of the label; the accent by default.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final color = AppColors.of(context).accentText;
+    final color = this.color ?? AppColors.of(context).accentText;
     final time = formatTime(
       routineTimeOn(DateTime(2000), minutes),
       context.localeName,

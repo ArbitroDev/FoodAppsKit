@@ -14,20 +14,23 @@ import 'package:protein_calculator/core/domain/protein_amount.dart';
 part 'entries_dao.g.dart';
 
 /// Copy of a recipe kept with an entry made from it, see
-/// [Entries.recipeParts]: its parts, weight once cooked and ingredients,
-/// and the parts eaten, or null when a weight of it was eaten.
+/// [Entries.recipeParts]: its parts, weight once cooked, creatine doses in
+/// one part and ingredients, and the parts eaten, or null when a weight of
+/// it was eaten.
 @immutable
 class EntryRecipe {
   const EntryRecipe({
     required this.parts,
     this.cookedGrams,
     this.eatenParts,
+    this.creatineDoses = 0,
     required this.ingredients,
   });
 
   final int parts;
   final double? cookedGrams;
   final int? eatenParts;
+  final int creatineDoses;
 
   /// In their order; their entry and position are set when saved.
   final List<EntryIngredientsCompanion> ingredients;
@@ -210,6 +213,7 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
           recipeParts: Value(recipe?.parts),
           recipeCookedGrams: Value(recipe?.cookedGrams),
           recipeEatenParts: Value(recipe?.eatenParts),
+          recipeCreatineDoses: Value(recipe?.creatineDoses ?? 0),
         ),
       );
       if (recipe != null) await _insertIngredients(id, recipe);
@@ -261,6 +265,16 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
     required DateTime createdAt,
     bool fromWatch = false,
   }) => transaction(() async {
+    // Creatine taken on its own, without a name, as the button of the day
+    // adds it.
+    if (product.kind == ProductKind.creatine) {
+      return insertEntry(
+        amount: const DirectAmount(0),
+        createdAt: createdAt,
+        fromWatch: fromWatch,
+        creatineDoses: product.creatineDoses,
+      );
+    }
     final recipe = product.kind == ProductKind.recipe
         ? await attachedDatabase.recipesDao.entryRecipeOf(
             product,
@@ -313,16 +327,19 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
           recipeParts: Value(previous.recipeParts),
           recipeCookedGrams: Value(previous.recipeCookedGrams),
           recipeEatenParts: Value(previous.recipeEatenParts),
+          recipeCreatineDoses: previous.recipeCreatineDoses,
         ),
         ReplaceRecipe(:final recipe) => updated.copyWith(
           recipeParts: Value(recipe.parts),
           recipeCookedGrams: Value(recipe.cookedGrams),
           recipeEatenParts: Value(recipe.eatenParts),
+          recipeCreatineDoses: recipe.creatineDoses,
         ),
         ClearRecipe() => updated.copyWith(
           recipeParts: const Value(null),
           recipeCookedGrams: const Value(null),
           recipeEatenParts: const Value(null),
+          recipeCreatineDoses: 0,
         ),
       };
       await update(entries).replace(saved);
@@ -375,8 +392,18 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
   Future<void> addRoutineEntries(DateTime now) {
     return transaction(() async {
       final routines = await attachedDatabase.productsDao.getAutoAdds();
+      // The routine of creatine pauses while it is not tracked.
+      final creatine =
+          (await attachedDatabase.settingsDao.getCreatine()).enabled;
       for (final product in routines) {
         final minutes = product.routineMinutes;
+        // Paused: the days without creatine tracked are not caught up.
+        if (product.kind == ProductKind.creatine && !creatine) {
+          await (update(products)..where((p) => p.id.equals(product.id))).write(
+            ProductsCompanion(routineCheckedAt: Value(now)),
+          );
+          continue;
+        }
         if (minutes == null) continue;
         final times = routineTimesBetween(
           minutes,
@@ -405,12 +432,18 @@ class EntriesDao extends DatabaseAccessor<AppDatabase> with _$EntriesDaoMixin {
       )..where((p) => p.id.equals(productId))).getSingleOrNull();
       final minutes = product?.routineMinutes;
       if (product == null || minutes == null) return;
+      final time = latestRoutineTime(minutes, now);
       final entry =
           await (select(entries)
                 ..where(
                   (e) =>
-                      e.nameKey.equals(product.nameKey) &
-                      e.createdAt.equals(latestRoutineTime(minutes, now)),
+                      (product.kind == ProductKind.creatine
+                          // Creatine alone, which has no name.
+                          ? e.nameKey.isNull() &
+                                e.proteinGrams.equals(0) &
+                                e.creatineDoses.isBiggerThanValue(0)
+                          : e.nameKey.equals(product.nameKey)) &
+                      e.createdAt.equals(time),
                 )
                 ..limit(1))
               .getSingleOrNull();

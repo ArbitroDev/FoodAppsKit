@@ -141,7 +141,10 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
         final product = await db.productsDao.getProduct(productId);
         if (product == null) return blank;
         _takenNames = {..._takenNames}..remove(product.nameKey);
-        return _fromProduct(blank, product).copyWith(barcode: product.barcode);
+        return _fromProduct(blank, product).copyWith(
+          barcode: product.barcode,
+          creatineProduct: product.kind == ProductKind.creatine,
+        );
     }
   }
 
@@ -167,6 +170,10 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
         clearPortion: true,
         fromCiqual: false,
         fromRecipe: product.kind == ProductKind.recipe,
+        recipeDoses: product.kind == ProductKind.recipe
+            ? product.creatineDoses
+            : null,
+        clearRecipeDoses: product.kind != ProductKind.recipe,
       ),
       amount,
     );
@@ -204,6 +211,8 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
       creatineDoses: 0,
       clearPortion: true,
       fromCiqual: false,
+      fromRecipe: false,
+      clearRecipeDoses: true,
     );
   }
 
@@ -236,10 +245,13 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     if (current != null) state = AsyncData(_withNameStatus(change(current)));
   }
 
-  /// [form] knowing whether its name is taken: an entry is then not saved
-  /// as a product, which needs a name of its own.
+  /// [form] knowing whether its name is taken, or kept for the creatine
+  /// product: an entry is then not saved as a product, which needs a name
+  /// of its own.
   EntryFormState _withNameStatus(EntryFormState form) {
-    final taken = _takenNames.contains(productNameKey(form.name));
+    final key = productNameKey(form.name);
+    final taken =
+        _takenNames.contains(key) || reservedProductKeys.contains(key);
     return form.copyWith(
       nameTaken: taken,
       saveAsProduct: form.saveAsProduct && !taken,
@@ -252,7 +264,12 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
   void setName(String value) => _update((s) {
     final named = s.edited(EntryFormField.name).copyWith(name: value);
     return s.picked && !_isKnownName(value)
-        ? named.copyWith(picked: false, fromCiqual: false, fromRecipe: false)
+        ? named.copyWith(
+            picked: false,
+            fromCiqual: false,
+            fromRecipe: false,
+            clearRecipeDoses: true,
+          )
         : named;
   });
 
@@ -287,21 +304,32 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     return text;
   }
 
-  /// Sets the creatine doses, from 0 to [maxCreatineDoses]. A protein of
-  /// zero, refused before, may now be right.
+  /// Sets the creatine doses, from 0 to [maxCreatineDoses]: they no longer
+  /// follow the quantity of a recipe picked. A protein of zero, refused
+  /// before, may now be right.
   void setCreatineDoses(int value) => _update(
     (s) => s
         .clearError(EntryFormField.protein)
         .clearError(EntryFormField.proteinPerReference)
-        .copyWith(creatineDoses: value.clamp(0, maxCreatineDoses)),
+        // The creatine product holds one dose at least.
+        .copyWith(
+          creatineDoses: value.clamp(
+            s.creatineProduct ? 1 : 0,
+            maxCreatineDoses,
+          ),
+          clearRecipeDoses: true,
+        ),
   );
 
   void setProtein(String value) =>
       _update((s) => s.edited(EntryFormField.protein).copyWith(protein: value));
 
-  void setConsumed(String value) => _update(
-    (s) => s.edited(EntryFormField.consumed).copyWith(consumed: value),
-  );
+  /// Sets the quantity consumed, and the creatine doses it holds of a
+  /// recipe picked.
+  void setConsumed(String value) => _update((s) {
+    final next = s.edited(EntryFormField.consumed).copyWith(consumed: value);
+    return next.copyWith(creatineDoses: next.recipeEatenDoses);
+  });
 
   void setProteinPerReference(String value) => _update(
     (s) => s
@@ -524,6 +552,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
       fromCiqual: false,
       picked: false,
       fromRecipe: false,
+      clearRecipeDoses: true,
     ),
   );
 
@@ -547,6 +576,8 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
       portionGrams: food.portionGrams,
       fromCiqual: true,
       picked: true,
+      fromRecipe: false,
+      clearRecipeDoses: true,
     ),
   );
 
@@ -555,7 +586,11 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     final current = state.value;
     if (current == null) return false;
 
-    final needsName = args.isProduct || current.saveAsProduct;
+    // The creatine product keeps its name, and creatine taken on its own
+    // needs none.
+    final needsName =
+        !current.creatineProduct &&
+        (args.isProduct || (current.saveAsProduct && !current.creatineAlone));
     final errors = current.validate(
       nameRequired: needsName,
       now: ref.read(clockProvider)(),
@@ -606,10 +641,30 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
     return true;
   }
 
+  /// Whether [name] is that of a product of the user holding creatine taken
+  /// on its own: doses, and no protein.
+  Future<bool> _isCreatineAloneProduct(String name) async {
+    if (name.isEmpty) return false;
+    final product = await _db.productsDao.findByName(name);
+    return product != null &&
+        product.kind == ProductKind.product &&
+        product.creatineDoses > 0 &&
+        product.amount.proteinGrams == 0;
+  }
+
   Future<void> _save(EntryFormState form) async {
     final db = _db;
     final now = ref.read(clockProvider)();
-    final name = form.name.trim();
+    // Creatine taken on its own is named so, whatever name was typed, and is
+    // not saved as a product: the creatine product is its line. A product of
+    // creatine alone the user saved keeps its name, as its favorite, its
+    // routine and the watch add it.
+    final creatineAlone =
+        form.creatineAlone &&
+        !args.isProduct &&
+        !await _isCreatineAloneProduct(form.name.trim());
+    final name = creatineAlone ? '' : form.name.trim();
+    final saveAsProduct = form.saveAsProduct && !creatineAlone;
     // Valid once the form is validated.
     final amount = form.amount!;
     // Kept with an entry counted in portions, so it reopens the same.
@@ -670,7 +725,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
         await db.transaction(() async {
           // The new product goes first so this entry counts as its first
           // use.
-          if (form.saveAsProduct) await setRoutine(await insertProduct(), null);
+          if (saveAsProduct) await setRoutine(await insertProduct(), null);
           await db.entriesDao.insertEntry(
             name: name.isEmpty ? null : name,
             amount: amount,
@@ -687,7 +742,7 @@ class EntryFormNotifier extends AsyncNotifier<EntryFormState> {
           if (entry == null) return;
           // The new product goes first so this entry counts as one of its
           // uses.
-          if (form.saveAsProduct) await setRoutine(await insertProduct(), null);
+          if (saveAsProduct) await setRoutine(await insertProduct(), null);
           // The same food and amount keep the copy of the recipe, or its
           // absence: an older entry is not caught up with a recipe, nor an
           // entry with the recipe as it is now.

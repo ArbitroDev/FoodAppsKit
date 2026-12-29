@@ -43,7 +43,9 @@ const backupFormat = 'protein-calculator';
 /// 11: recipes, products made of ingredients.
 /// 12: entries made from a recipe hold its parts, weight once cooked, parts
 /// eaten and ingredients.
-const backupVersion = 12;
+/// 13: entries made from a recipe hold the creatine doses in one part.
+/// 14: the creatine product, a product of its own kind.
+const backupVersion = 14;
 
 /// Thrown when a file is not a valid Protein Calculator backup.
 class InvalidBackupException implements Exception {
@@ -179,6 +181,7 @@ Future<String> exportBackup(AppDatabase db, DateTime now) async {
             'recipeParts': e.recipeParts,
             'recipeCookedGrams': e.recipeCookedGrams,
             'recipeEatenParts': e.recipeEatenParts,
+            'recipeCreatineDoses': e.recipeCreatineDoses,
             'ingredients': [
               for (final i in entryIngredients.where((i) => i.entryId == e.id))
                 _ingredientJson(i),
@@ -392,6 +395,8 @@ Future<void> restoreBackup(
         ..insertAll(db.recipeIngredients, backup.ingredients)
         ..insertAll(db.entryIngredients, backup.entryIngredients);
     });
+    // Backups made by the version 1.7.0 count drinks in grams.
+    await db.countDrinksInMilliliters();
     final goal = backup.dailyGoal;
     if (backup.goalChanges.isNotEmpty) {
       await db.batch(
@@ -419,6 +424,11 @@ Future<void> restoreBackup(
     await db.refreshUses();
     // The barcodes of the products replaced make recent scans again.
     await db.scansDao.keepRecent();
+    // Backups made before the creatine product existed, while creatine was
+    // tracked.
+    if (backup.creatineEnabled) {
+      await db.productsDao.ensureCreatineProduct(checkedAt);
+    }
     await (db.update(
       db.appSettings,
     )..where((s) => s.id.equals(SettingsDao.rowId))).write(
@@ -498,9 +508,15 @@ EntriesCompanion _entry(Map<String, dynamic> e, int version) {
       ? null
       : _optionalDouble(e['recipeCookedGrams']);
   final recipeEatenParts = version < 12 ? null : e['recipeEatenParts'] as int?;
+  // Absent from backups made before recipes held creatine, and for entries
+  // not made from a recipe.
+  final recipeCreatineDoses = version < 13 || recipeParts == null
+      ? 0
+      : e['recipeCreatineDoses'] as int;
   final validRecipe = recipeParts == null
       ? recipeCookedGrams == null && recipeEatenParts == null
-      : recipeParts >= 1 &&
+      : isValidCreatineDoses(recipeCreatineDoses) &&
+            recipeParts >= 1 &&
             recipeParts <= maxPortions &&
             (recipeCookedGrams == null || recipeCookedGrams > 0) &&
             (recipeEatenParts == null
@@ -535,6 +551,7 @@ EntriesCompanion _entry(Map<String, dynamic> e, int version) {
     recipeParts: Value(recipeParts),
     recipeCookedGrams: Value(recipeCookedGrams),
     recipeEatenParts: Value(recipeEatenParts),
+    recipeCreatineDoses: Value(recipeCreatineDoses),
   );
 }
 
@@ -572,6 +589,18 @@ ProductsCompanion _product(Map<String, dynamic> p, int version) {
   final cookedGrams = version < 11
       ? null
       : _optionalDouble(p['recipeCookedGrams']);
+  final creatine = kind == ProductKind.creatine;
+  // Its name key is the creatine product's own.
+  if (!creatine && productNameKey(name) == creatineProductKey) {
+    throw const InvalidBackupException('invalid product name');
+  }
+  if (creatine &&
+      (doses < 1 ||
+          columns.directGrams != 0 ||
+          barcode != null ||
+          (p['isFavorite'] as bool? ?? false))) {
+    throw const InvalidBackupException('invalid creatine product');
+  }
   if ((kind == ProductKind.recipe) != (parts != null) ||
       (parts != null && (parts < 1 || parts > maxPortions)) ||
       (cookedGrams != null && !(cookedGrams > 0))) {
@@ -579,8 +608,8 @@ ProductsCompanion _product(Map<String, dynamic> p, int version) {
   }
   return ProductsCompanion.insert(
     id: Value(_id(p['id'])),
-    name: name,
-    nameKey: productNameKey(name),
+    name: creatine ? creatineProductName : name,
+    nameKey: creatine ? creatineProductKey : productNameKey(name),
     mode: columns.mode,
     proteinGrams: Value(columns.directGrams),
     consumedGrams: Value(columns.consumedGrams),
