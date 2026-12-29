@@ -87,13 +87,30 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
     return {for (final row in await query.get()) row.read(products.nameKey)!};
   }
 
-  /// Whether [name] is already used by a product other than [exceptId].
+  /// Whether [name] is already used by a product other than [exceptId], or
+  /// kept for the creatine product, see [reservedProductKeys]: unless
+  /// [exceptId] has it already, a product named so before it was kept.
   Future<bool> isNameTaken(String name, {int? exceptId}) async {
-    final query = select(products)
-      ..where((p) => p.nameKey.equals(productNameKey(name)));
+    final key = productNameKey(name);
+    if (await _isKeyUsed(key, exceptId: exceptId)) return true;
+    if (!reservedProductKeys.contains(key)) return false;
+    final own = exceptId == null ? null : await getProduct(exceptId);
+    return own?.nameKey != key;
+  }
+
+  /// Whether a product other than [exceptId] has the name key [key].
+  Future<bool> _isKeyUsed(String key, {int? exceptId}) async {
+    final query = select(products)..where((p) => p.nameKey.equals(key));
     if (exceptId != null) query.where((p) => p.id.equals(exceptId).not());
     return (await query.get()).isNotEmpty;
   }
+
+  /// Whether [product] can be added to the day: not the creatine product
+  /// while creatine is not tracked, as from a reminder still showing or a
+  /// watch not yet told.
+  Future<bool> canAdd(Product product) async =>
+      product.kind != ProductKind.creatine ||
+      (await attachedDatabase.settingsDao.getCreatine()).enabled;
 
   /// Whether [barcode] is already the barcode of a product other than
   /// [exceptId].
@@ -292,7 +309,9 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
     List<RecipeIngredient> ingredients = const [],
   }) {
     return transaction(() async {
-      if (await isNameTaken(product.name)) {
+      // Put back as it was, even with a name now kept for the creatine
+      // product.
+      if (await _isKeyUsed(productNameKey(product.name))) {
         throw DuplicateProductNameException(product.name);
       }
       // Another product may have become the favorite, or taken the barcode,

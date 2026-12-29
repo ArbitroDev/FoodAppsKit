@@ -25,7 +25,7 @@ void main() {
       );
     }
 
-    await autoAdd('Creatine', 0, 1);
+    await autoAdd('Creapure', 0, 1);
     await autoAdd('Skyr', 15, 0);
 
     final routines = slotFillingAutoAdds(await db.productsDao.getAutoAdds());

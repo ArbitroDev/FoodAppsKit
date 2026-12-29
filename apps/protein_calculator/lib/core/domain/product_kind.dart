@@ -14,9 +14,13 @@ enum ProductKind {
   creatine,
 }
 
-/// Name key of the creatine product, which no name typed can give: a
-/// product of the user named "Créatine" stays apart from it.
+/// Name key of the creatine product, which no name typed can give.
 const creatineProductKey = '\u0001creatine';
+
+/// Name keys no other product can take, see `ProductsDao.isNameTaken`:
+/// that of the creatine product, and that of its name, "Créatine" or
+/// "Creatine", so that no other line of the products reads as it.
+const reservedProductKeys = {creatineProductKey, 'creatine'};
 
 /// Name stored for the creatine product, shown in the language of the phone
 /// instead.

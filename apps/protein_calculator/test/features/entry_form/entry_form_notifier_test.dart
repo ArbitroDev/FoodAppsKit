@@ -349,7 +349,7 @@ void main() {
       const product = NewProductArgs();
       final form = await open(product);
       form
-        ..setName('Créatine')
+        ..setName('Créatine pure')
         ..setCreatineDoses(1);
 
       expect(await form.submit(), isTrue);
@@ -403,6 +403,35 @@ void main() {
       expect(entry.creatineDoseGrams, 5);
       // Only the creatine product, added when creatine was turned on.
       expect((await products()).map((p) => p.kind), [ProductKind.creatine]);
+    });
+
+    test('a product of creatine alone the user saved keeps its name', () async {
+      final id = await db.productsDao.insertProduct(
+        name: 'Créatine Myprotein',
+        amount: const DirectAmount(0),
+        createdAt: DateTime(2026, 9, 1),
+        creatineDoses: 1,
+      );
+      final form = await open(args);
+      form.applyProduct((await db.productsDao.getProduct(id))!);
+
+      expect(await form.submit(), isTrue);
+
+      final entry = (await todayEntries()).single;
+      expect(entry.name, 'Créatine Myprotein');
+      expect(entry.creatineDoses, 1);
+      expect((await db.productsDao.getProduct(id))!.useCount, 1);
+    });
+
+    test('the name of the creatine product is kept for it', () async {
+      final form = await open(args);
+      form
+        ..setName('Creatine')
+        ..setProtein('20')
+        ..setSaveAsProduct(true);
+
+      expect(stateOf(args).nameTaken, isTrue);
+      expect(stateOf(args).saveAsProduct, isFalse);
     });
 
     test('an entry with protein keeps its name and doses', () async {
@@ -1353,6 +1382,53 @@ void main() {
       expect(entry.recipeEatenParts, isNull);
       expect(entry.consumedGrams, 450);
       expect(await db.entriesDao.getEntryIngredients(entry.id), hasLength(1));
+    });
+
+    test('counts the creatine of the parts or the weight eaten', () async {
+      // A shake in 2 parts of 250 g, one dose in each.
+      final id = await db.recipesDao.saveRecipe(
+        name: 'Shake',
+        parts: 2,
+        amount: const PerQuantityAmount(
+          consumedGrams: 250,
+          proteinPerReference: 30,
+          referenceGrams: 250,
+        ),
+        creatineDoses: 1,
+        ingredients: [
+          RecipeIngredientsCompanion.insert(
+            recipeId: 0,
+            position: 0,
+            source: IngredientSource.free,
+            name: 'Lait',
+            mode: EntryMode.perQuantity,
+            consumedGrams: const Value(500),
+            proteinPerReference: const Value(12),
+            referenceGrams: const Value(100),
+          ),
+        ],
+        now: DateTime(2026, 9, 1),
+      );
+      // The "+" of the recipe in the products tab.
+      final args = NewEntryArgs(productId: id!);
+      final form = await open(args);
+      expect(stateOf(args).creatineDoses, 1);
+
+      form.setPortionCount(2);
+      expect(stateOf(args).creatineDoses, 2);
+      form.setConsumed('120');
+      expect(stateOf(args).creatineDoses, 0);
+      form.setConsumed('400');
+      expect(stateOf(args).creatineDoses, 2);
+
+      // Set by hand, they no longer follow the quantity.
+      form
+        ..setCreatineDoses(1)
+        ..setConsumed('500');
+      expect(stateOf(args).creatineDoses, 1);
+
+      expect(await form.submit(), isTrue);
+      expect((await todayEntries()).single.creatineDoses, 1);
     });
 
     test('loses its recipe once named after something else', () async {

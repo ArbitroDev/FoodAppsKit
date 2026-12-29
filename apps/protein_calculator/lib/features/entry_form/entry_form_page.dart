@@ -5,10 +5,8 @@ import 'package:design/widgets/content_width.dart';
 import 'package:design/widgets/user_action.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_data/open_food_facts.dart';
-import 'package:food_data/product_name.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -26,6 +24,7 @@ import 'package:protein_calculator/core/router.dart';
 import 'package:protein_calculator/core/theme.dart';
 import 'package:protein_calculator/core/widgets/creatine_mark.dart';
 import 'package:protein_calculator/core/widgets/locale_name.dart';
+import 'package:protein_calculator/core/widgets/name_input_formatters.dart';
 import 'package:protein_calculator/core/widgets/notifications_off.dart';
 import 'package:protein_calculator/core/widgets/product_description.dart';
 import 'package:protein_calculator/core/widgets/recipe_icon.dart';
@@ -485,9 +484,7 @@ class _FormViewState extends ConsumerState<_FormView> {
                             controller: _name,
                             focusNode: _nameFocus,
                             textCapitalization: TextCapitalization.sentences,
-                            inputFormatters: [
-                              LengthLimitingTextInputFormatter(maxNameLength),
-                            ],
+                            inputFormatters: nameInputFormatters(),
                             textInputAction: TextInputAction.next,
                             onChanged: (value) {
                               if (_hideSuggestions) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_data/common_foods.dart';
@@ -8,7 +9,9 @@ import 'package:food_data/quantity_unit.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:protein_calculator/core/database/app_database.dart';
+import 'package:protein_calculator/core/database/entries_dao.dart';
 import 'package:protein_calculator/core/database/protein_amounts.dart';
+import 'package:protein_calculator/core/database/recipes_dao.dart';
 import 'package:protein_calculator/core/domain/entry_mode.dart';
 import 'package:protein_calculator/core/domain/product_kind.dart';
 import 'package:protein_calculator/core/domain/protein_amount.dart';
@@ -388,6 +391,17 @@ void main() {
     expect(stateOf(copy).errors, {RecipeFormError.nameTaken});
   });
 
+  test('cannot take the name of the creatine product', () async {
+    final form = await open(args);
+    form
+      ..setName('Créatine')
+      ..addFood(egg, 'fr');
+
+    expect(await form.submit(), isFalse);
+    expect(stateOf(args).errors, {RecipeFormError.nameTaken});
+    expect(await db.select(db.products).get(), isEmpty);
+  });
+
   group('scanned barcode', () {
     const nutella = '3017620422003';
 
@@ -634,6 +648,52 @@ void main() {
         stateOf(args).errors,
         isNot(contains(RecipeFormError.invalidEatenGrams)),
       );
+    });
+
+    test('keeps the doses of an entry as long as its parts stay', () async {
+      // As 1.7.0 left it: a dose typed on an entry of a recipe, which knew
+      // no doses of its own.
+      final id = await db.entriesDao.insertEntry(
+        name: 'Gratin',
+        amount: const PerQuantityAmount(
+          consumedGrams: 250,
+          proteinPerReference: 25,
+          referenceGrams: 250,
+        ),
+        createdAt: DateTime(2026, 10, 1, 8),
+        creatineDoses: 1,
+        recipe: EntryRecipe(
+          parts: 4,
+          eatenParts: 1,
+          ingredients: [
+            entryIngredientFrom(
+              RecipeIngredientsCompanion.insert(
+                recipeId: 0,
+                position: 0,
+                source: IngredientSource.free,
+                name: 'Poulet',
+                mode: EntryMode.perQuantity,
+                consumedGrams: const Value(1000),
+                proteinPerReference: const Value(10),
+                referenceGrams: const Value(100),
+              ),
+            ),
+          ],
+        ),
+      );
+      final args = EditRecipeEntryArgs(id);
+      final form = await open(args);
+      expect(stateOf(args).entryCreatineDoses(stateOf(args).totals!), 1);
+
+      // Saved as it is: its dose stays.
+      expect(await form.submit(), isTrue);
+      expect((await db.entriesDao.getEntry(id))!.creatineDoses, 1);
+
+      // Its parts changed: the doses of the recipe count, none.
+      final again = await open(EditRecipeEntryArgs(id));
+      again.setEatenParts(2);
+      expect(await again.submit(), isTrue);
+      expect((await db.entriesDao.getEntry(id))!.creatineDoses, 0);
     });
 
     test('an entry not made from a recipe does not open as one', () async {

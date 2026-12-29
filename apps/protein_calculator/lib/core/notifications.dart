@@ -165,7 +165,7 @@ Future<void> onNotificationAction(NotificationResponse response) async {
     final now = DateTime.now();
     if (action == _addAction) {
       final product = await db.productsDao.getProduct(productId);
-      if (product != null) {
+      if (product != null && await db.productsDao.canAdd(product)) {
         await db.entriesDao.addPortion(product, createdAt: now);
         await dismissFilledSlotReminders(db, now);
       }
