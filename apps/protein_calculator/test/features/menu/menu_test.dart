@@ -373,12 +373,25 @@ void main() {
 
     expect(find.text('Version 1.0.0'), findsOneWidget);
     expect(find.textContaining('contributing code on GitHub'), findsOneWidget);
-    expect(find.text('View the source code on GitHub'), findsOneWidget);
+    // The credits of the data sources push the link down the page.
+    await tester.scrollUntilVisible(
+      find.text('View the source code on GitHub'),
+      200,
+    );
     expect(sourceCodeUrl, 'https://github.com/ArbitroDev/FoodAppsKit');
     expect(find.text('github.com/ArbitroDev/FoodAppsKit'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Open Food Facts'), 200);
     expect(find.textContaining('Open Database License (ODbL)'), findsOneWidget);
     expect(find.text('world.openfoodfacts.org'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Ciqual table'), 200);
+    expect(find.textContaining('Etalab Open License'), findsOneWidget);
+    expect(find.text('ciqual.anses.fr'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('How the goal is worked out'),
+      200,
+    );
+    await tester.scrollUntilVisible(find.textContaining('Morton et al.'), 200);
+    expect(find.textContaining('not medical advice'), findsOneWidget);
     await disposeApp(tester, db);
   });
 }

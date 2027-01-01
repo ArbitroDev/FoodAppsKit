@@ -201,8 +201,24 @@ class AboutPage extends ConsumerWidget {
         l10n.aboutLicense,
         l10n.aboutContribute,
         l10n.aboutFoodFacts,
+        l10n.aboutCiqual,
       ],
-      footer: const [GitHubLink(), SizedBox(height: 10), FoodFactsCredit()],
+      footer: [
+        const GitHubLink(),
+        const SizedBox(height: 10),
+        const FoodFactsCredit(),
+        const SizedBox(height: 10),
+        const CiqualCredit(),
+        const SizedBox(height: 28),
+        Text(l10n.aboutGoalTitle, style: textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(l10n.aboutGoal, style: _InfoScaffold.bodyStyle(context)),
+        const SizedBox(height: 14),
+        Text(
+          l10n.aboutGoalSources,
+          style: _InfoScaffold.bodyStyle(context).copyWith(fontSize: 13),
+        ),
+      ],
     );
   }
 }
@@ -266,10 +282,14 @@ class _InfoScaffold extends StatelessWidget {
   final List<String> paragraphs;
   final List<Widget> footer;
 
+  /// Style of the paragraphs.
+  static TextStyle bodyStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodyLarge!
+          .copyWith(fontSize: 14, height: 1.55);
+
   @override
   Widget build(BuildContext context) {
-    final body = Theme.of(context).textTheme.bodyLarge!
-        .copyWith(fontSize: 14, height: 1.55);
+    final body = bodyStyle(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
