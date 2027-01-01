@@ -100,6 +100,136 @@
   "@onboardingStart": {
     "description": "Button saving the daily goal on the first launch screen."
   },
+  "onboardingModeDirect": "Saisie directe",
+  "@onboardingModeDirect": {
+    "description": "First launch: option of the selector to type the daily goal."
+  },
+  "onboardingModeAssisted": "Calcul assisté",
+  "@onboardingModeAssisted": {
+    "description": "First launch: option of the selector to work out the daily goal from the weight, the activity and the aim."
+  },
+  "onboardingWeight": "Ton poids",
+  "@onboardingWeight": {
+    "description": "First launch, worked out goal: label of the weight field."
+  },
+  "kilogramsUnit": "kg",
+  "@kilogramsUnit": {
+    "description": "Unit after the weight typed, in kilos."
+  },
+  "onboardingWeightHint": "En cas de surpoids, indique plutôt ton poids de forme.",
+  "@onboardingWeightHint": {
+    "description": "First launch, worked out goal: note under the weight field, as the goal follows the weight."
+  },
+  "onboardingWeightInvalid": "Indique un poids entre {min} et {max} kg.",
+  "@onboardingWeightInvalid": {
+    "description": "First launch, worked out goal: error under the weight field.",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingNoWeight": "Indique ton poids",
+  "@onboardingNoWeight": {
+    "description": "First launch, worked out goal: shown in place of the goal while no weight is typed."
+  },
+  "onboardingActivity": "Ton activité",
+  "@onboardingActivity": {
+    "description": "First launch, worked out goal: title of the activity slider."
+  },
+  "activityLow": "Faible",
+  "@activityLow": {
+    "description": "Activity level, agreeing with « activité »: little or no sport."
+  },
+  "activityModerate": "Modérée",
+  "@activityModerate": {
+    "description": "Activity level, agreeing with « activité »."
+  },
+  "activityHigh": "Élevée",
+  "@activityHigh": {
+    "description": "Activity level, agreeing with « activité »."
+  },
+  "activityVeryHigh": "Très élevée",
+  "@activityVeryHigh": {
+    "description": "Activity level, agreeing with « activité »."
+  },
+  "activityLowHint": "peu ou pas de sport",
+  "@activityLowHint": {
+    "description": "How often the lowest activity level means training, shown after its name under the sliders; starts in lowercase."
+  },
+  "activityModerateHint": "marche, vélo, 1 à 2 séances par semaine",
+  "@activityModerateHint": {
+    "description": "How often the moderate activity level means training, shown after its name under the sliders."
+  },
+  "activityHighHint": "3 à 4 séances par semaine",
+  "@activityHighHint": {
+    "description": "How often the high activity level means training, shown after its name under the sliders."
+  },
+  "activityVeryHighHint": "5 séances ou plus, ou entraînement intensif",
+  "@activityVeryHighHint": {
+    "description": "How often the highest activity level means training, shown after its name under the sliders."
+  },
+  "activityHintLine": "{level} : {hint}",
+  "@activityHintLine": {
+    "description": "First launch, worked out goal: under the sliders, the activity level picked and how often it means training (as « Élevée : 3 à 4 séances par semaine »).",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      },
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingAim": "Ton but",
+  "@onboardingAim": {
+    "description": "First launch, worked out goal: title of the aim slider."
+  },
+  "aimStayFit": "Garder la forme",
+  "@aimStayFit": {
+    "description": "Aim of the user: keep in shape."
+  },
+  "aimLoseFat": "Perdre du gras",
+  "@aimLoseFat": {
+    "description": "Aim of the user: lose fat while keeping muscle."
+  },
+  "aimRecomposition": "Perdre du gras et prendre du muscle",
+  "@aimRecomposition": {
+    "description": "Aim of the user: both at once (body recomposition)."
+  },
+  "aimBuildMuscle": "Prendre du muscle",
+  "@aimBuildMuscle": {
+    "description": "Aim of the user: gain muscle."
+  },
+  "onboardingPerKilo": "par jour, soit {perKilo} g par kilo",
+  "@onboardingPerKilo": {
+    "description": "First launch, worked out goal: under the grams, the grams per kilo of body weight (as \"2,0\").",
+    "placeholders": {
+      "perKilo": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingPerKiloCapped": "par jour, valeur plafonnée (soit {perKilo} g par kilo)",
+  "@onboardingPerKiloCapped": {
+    "description": "First launch, worked out goal: under the grams when the goal was lowered to its highest value.",
+    "placeholders": {
+      "perKilo": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingTrainingNeeded": "Pour prendre du muscle, les protéines ne suffisent pas : il faut aussi de la musculation.",
+  "@onboardingTrainingNeeded": {
+    "description": "First launch, worked out goal: shown when the aim includes building muscle with a low activity."
+  },
+  "onboardingSources": "Estimation pour un adulte en bonne santé, établie à partir des repères de l'Anses et de l'International Society of Sports Nutrition. Ce n'est pas un avis médical.",
+  "@onboardingSources": {
+    "description": "First launch, worked out goal: small print under the goal, naming its sources."
+  },
   "goalInvalid": "Entre un nombre entre {min} et {max}.",
   "@goalInvalid": {
     "description": "Error shown when the daily goal is not a valid number.",
@@ -557,6 +687,26 @@
   "aboutFoodFacts": "Les valeurs des produits scannés viennent d'Open Food Facts, une base de données libre et collaborative, sous licence Open Database License (ODbL). Ses contributeurs les fournissent et elles peuvent contenir des erreurs : vérifie-les.",
   "@aboutFoodFacts": {
     "description": "Paragraph of the about page crediting Open Food Facts, as its license asks."
+  },
+  "aboutCiqual": "Les valeurs des aliments courants viennent de la table de composition nutritionnelle Ciqual de l'Anses, sous Licence Ouverte (Etalab).",
+  "@aboutCiqual": {
+    "description": "Paragraph of the about page crediting the Ciqual table, as its license asks."
+  },
+  "ciqualCreditTitle": "Table Ciqual",
+  "@ciqualCreditTitle": {
+    "description": "Title of the card crediting the Ciqual table on the about page."
+  },
+  "aboutGoalTitle": "Calcul de l'objectif",
+  "@aboutGoalTitle": {
+    "description": "Title of the about page section on the goal worked out on the first launch."
+  },
+  "aboutGoal": "L'objectif proposé au premier démarrage multiplie ton poids par une quantité de protéines par kilo de poids corporel, selon ton activité et ton but, entre 1,0 et 2,2 g/kg ; l'objectif obtenu est plafonné à 200 g par jour. Il s'adresse à un adulte en bonne santé et n'est pas un avis médical : en cas de maladie rénale, de grossesse, d'allaitement ou avant 18 ans, demande conseil à un professionnel de santé. Répartir ses protéines en prises de 20 à 40 g aide le corps à les utiliser. Recalcule ton objectif si ton poids ou ton but change.",
+  "@aboutGoal": {
+    "description": "About page: how the goal of the first launch is worked out, and for whom."
+  },
+  "aboutGoalSources": "Sources :\n• Anses : référence nutritionnelle de l'adulte en bonne santé de 0,83 g/kg par jour ; apports jusqu'à 2,2 g/kg jugés satisfaisants avant 60 ans ; environ 1 g/kg pour les personnes âgées.\n• Jäger et al., position de l'International Society of Sports Nutrition, J Int Soc Sports Nutr (2017) : 1,4 à 2,0 g/kg par jour pour la plupart des personnes qui s'entraînent ; davantage peut être utile pour préserver le muscle pendant un régime chez les pratiquants de musculation.\n• Morton et al., British Journal of Sports Medicine (2018) : chez des adultes qui font de la musculation, le gain de masse musculaire n'augmente plus au-delà d'environ 1,6 g/kg par jour en moyenne.\n• Deutz et al., groupe d'experts ESPEN, Clinical Nutrition (2014) : au moins 1,0 à 1,2 g/kg par jour après 65 ans.",
+  "@aboutGoalSources": {
+    "description": "About page: sources of the goal worked out on the first launch, one per line."
   },
   "privacyBackup": "Si la sauvegarde Google est activée sur ton appareil, Android peut inclure les données de l'app dans cette sauvegarde, chiffrée et accessible à toi seul. Tu peux la désactiver dans les réglages de ton téléphone.",
   "@privacyBackup": {
